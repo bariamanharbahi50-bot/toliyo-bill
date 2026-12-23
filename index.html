@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TOLIYO BILL - बोलकर पक्का बिल बनाएं</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 16px; }
+    .container { max-width: 600px; margin: auto; background: #1e293b; padding: 20px; border-radius: 14px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    h1 { text-align: center; color: #38bdf8; margin-top: 0; font-size: 24px; }
+    .sub { text-align: center; color: #94a3b8; font-size: 13px; margin-bottom: 18px; }
+    input, select, button { width: 100%; padding: 12px; margin-top: 8px; border-radius: 8px; border: 1px solid #334155; font-size: 15px; box-sizing: border-box; }
+    input, select { background: #0f172a; color: #fff; }
+    .row { display: flex; gap: 8px; }
+    .mic-btn { background: #ef4444; color: white; font-weight: bold; border: none; cursor: pointer; font-size: 16px; margin-top: 14px; }
+    .mic-btn.listening { background: #22c55e; animation: pulse 1s infinite; }
+    .add-btn { background: #3b82f6; color: white; font-weight: bold; border: none; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 18px; background: #0f172a; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #1e293b; font-size: 14px; }
+    th { background: #334155; color: #38bdf8; }
+    .total-box { text-align: right; font-size: 20px; font-weight: bold; color: #22c55e; margin-top: 14px; }
+    .action-btns { display: flex; gap: 10px; margin-top: 16px; }
+    .wa-btn { background: #22c55e; color: white; font-weight: bold; border: none; cursor: pointer; }
+    .print-btn { background: #64748b; color: white; font-weight: bold; border: none; cursor: pointer; }
+    .del-btn { background: transparent; color: #ef4444; border: none; cursor: pointer; padding: 4px; width: auto; font-weight: bold; }
+    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+    @media print {
+      body { background: white; color: black; }
+      .container { box-shadow: none; background: white; color: black; }
+      .no-print { display: none !important; }
+      table, th, td { border: 1px solid #ccc; color: black; background: white; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🧾 TOLIYO BILL</h1>
+  <div class="sub">बोलकर या लिखकर 5 सेकंड में बिल बनाएं</div>
+
+  <input type="text" id="shopName" placeholder="अपनी दुकान का नाम लिखें (जैसे: अंबे कटलरी स्टोर)" onchange="saveShop()">
+  <input type="text" id="custName" placeholder="ग्राहक का नाम (वैकल्पिक)">
+
+  <div class="no-print">
+    <select id="langSelect">
+      <option value="hi-IN">भाषा: हिंदी (Hindi)</option>
+      <option value="gu-IN">भाषा: ગુજરાતી (Gujarati)</option>
+      <option value="mr-IN">भाषा: मराठी (Marathi)</option>
+      <option value="en-IN">भाषा: English (India)</option>
+    </select>
+
+    <button type="button" id="micBtn" class="mic-btn" onclick="startVoice()">🎤 बोलकर सामान जोड़ें (उदा: चम्मच 240)</button>
+    <p id="voiceStatus" style="font-size: 13px; color: #94a3b8; text-align: center; margin: 6px 0;"></p>
+
+    <div class="row">
+      <input type="text" id="itemName" placeholder="सामान का नाम (उदा: 2 दर्जन चम्मच)" style="flex: 2;">
+      <input type="number" id="itemPrice" placeholder="रकम ₹" style="flex: 1;">
+    </div>
+    <button type="button" class="add-btn" onclick="addManual()">+ लिस्ट में जोड़ें</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>सामान (Item)</th>
+        <th>रकम (₹)</th>
+        <th class="no-print">हटाएं</th>
+      </tr>
+    </thead>
+    <tbody id="billBody"></tbody>
+  </table>
+
+  <div class="total-box">कुल टोटल: ₹<span id="totalAmt">0</span></div>
+
+  <div class="action-btns no-print">
+    <button type="button" class="wa-btn" onclick="shareWhatsApp()">📲 WhatsApp पर भेजें</button>
+    <button type="button" class="print-btn" onclick="window.print()">🖨️ PDF / प्रिंट</button>
+  </div>
+</div>
+
+<script>
+  let items = [];
+  document.getElementById('shopName').value = localStorage.getItem('toliyo_shop') || '';
+
+  function saveShop() {
+    localStorage.setItem('toliyo_shop', document.getElementById('shopName').value);
+  }
+
+  function renderBill() {
+    const tbody = document.getElementById('billBody');
+    tbody.innerHTML = '';
+    let total = 0;
+    items.forEach((item, index) => {
+      total += Number(item.price);
+      tbody.innerHTML += `<tr>
+        <td>${item.name}</td>
+        <td>₹${item.price}</td>
+        <td class="no-print"><button class="del-btn" onclick="removeItem(${index})">✖</button></td>
+      </tr>`;
+    });
+    document.getElementById('totalAmt').innerText = total;
+  }
+
+  function addManual() {
+    const name = document.getElementById('itemName').value.trim();
+    const price = document.getElementById('itemPrice').value.trim();
+    if (!name || !price) return alert('कृपया सामान का नाम और रकम दोनों लिखें');
+    items.push({ name, price: Number(price) });
+    document.getElementById('itemName').value = '';
+    document.getElementById('itemPrice').value = '';
+    renderBill();
+  }
+
+  function removeItem(i) {
+    items.splice(i, 1);
+    renderBill();
+  }
+
+  function startVoice() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return alert('आपके ब्राउज़र में वॉइस सपोर्ट नहीं है, कृपया Chrome इस्तेमाल करें।');
+    
+    const recognition = new SpeechRecognition();
+    recognition.lang = document.getElementById('langSelect').value;
+    const btn = document.getElementById('micBtn');
+    const status = document.getElementById('voiceStatus');
+
+    btn.classList.add('listening');
+    btn.innerText = '🛑 सुन रहा हूँ... बोलिए';
+    status.innerText = 'जैसे बोलें: "2 दर्जन चम्मच 240"';
+
+    recognition.onresult = function(event) {
+      const text = event.results[0][0].transcript;
+      status.innerText = 'आपने कहा: "' + text + '"';
+      const match = text.match(/(\d+(\.\d+)?)\s*(रुपये|रुपए|રૂપિયા|रुपया|rupees|rs)?\s*$/i);
+      if (match) {
+        const price = Number(match[1]);
+        const name = text.replace(match[0], '').trim() || 'सामान';
+        items.push({ name, price });
+        renderBill();
+      } else {
+        document.getElementById('itemName').value = text;
+        status.innerText = 'आवाज़ आ गई है, कृपया रकम ₹ लिखकर जोड़ें।';
+      }
+    };
+
+    recognition.onend = function() {
+      btn.classList.remove('listening');
+      btn.innerText = '🎤 बोलकर सामान जोड़ें (उदा: चम्मच 240)';
+    };
+    recognition.start();
+  }
+
+  function shareWhatsApp() {
+    if (items.length === 0) return alert('पहले बिल में कुछ सामान जोड़ें!');
+    const shop = document.getElementById('shopName').value || 'TOLIYO BILL';
+    const cust = document.getElementById('custName').value;
+    let msg = `*🧾 ${shop}*\n`;
+    if (cust) msg += `ग्राहक: ${cust}\n`;
+    msg += `--------------------------\n`;
+    items.forEach((it, idx) => {
+      msg += `${idx + 1}. ${it.name} - ₹${it.price}\n`;
+    });
+    msg += `--------------------------\n*कुल टोटल: ₹${document.getElementById('totalAmt').innerText}*\n\n_Powered by TOLIYO BILL_`;
+    window.open('https://wa.me' + encodeURIComponent(msg), '_blank');
+  }
+</script>
+</body>
+</html>
