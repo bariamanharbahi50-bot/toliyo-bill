@@ -211,4 +211,81 @@
     btn.innerText = '🔴 सुन रहा हूँ... बोलें';
     status.innerText = 'उदाहरण: "2 दर्जन चम्मच 240" या "चम्मच 120"';
 
-    
+     recognition.onresult = function(event) {
+      const text = event.results[0][0].transcript;
+      status.innerText = 'आपने कहा: "' + text + '"';
+
+      // वॉइस से मात्रा और यूनिट निकालना
+      let qty = 1;
+      let unit = 'पीस';
+
+      const qtyUnitMatch = text.match(/(\d+)\s*(दर्जन|पीस|किलो|पैकेट|dozen|pcs|kg)/i);
+      if (qtyUnitMatch) {
+        qty = parseFloat(qtyUnitMatch[1]);
+        let u = qtyUnitMatch[2].toLowerCase();
+        if (u.includes('दर्जन') || u.includes('dozen')) unit = 'दर्जन';
+        else if (u.includes('किलो') || u.includes('kg')) unit = 'किलो';
+        else if (u.includes('पैकेट')) unit = 'पैकेट';
+        else unit = 'पीस';
+      }
+
+      // आखिरी नंबर को कुल रकम मानकर रेट निकालना
+      const numbers = text.match(/\d+/g);
+      if (numbers && numbers.length > 0) {
+        const spokenTotal = parseFloat(numbers[numbers.length - 1]);
+        let rate = spokenTotal / qty;
+
+        // सामान का नाम साफ करना
+        let cleanName = text
+          .replace(/(\d+)\s*(दर्जन|पीस|किलो|पैकेट|dozen|pcs|kg)/gi, '')
+          .replace(/\d+/g, '')
+          .replace(/(रुपये|रुपए|का|के|की|rs)/gi, '')
+          .trim();
+
+        if (!cleanName) cleanName = "सामान";
+        items.push({ name: cleanName, qty, unit, rate });
+        renderBill();
+      } else {
+        document.getElementById('itemName').value = text;
+        status.innerText = 'सामान का नाम भर गया है, कृपया रेट लिखकर जोड़ें।';
+      }
+    };
+
+    recognition.onend = function() {
+      btn.classList.remove('listening');
+      btn.innerText = '🎤 बोलकर सामान जोड़ें (उदा: 2 दर्जन चम्मच 240)';
+    };
+
+    recognition.start();
+  }
+
+  function shareWhatsApp() {
+    if (items.length === 0) return alert('पहले बिल में कुछ सामान जोड़ें!');
+    const shop = document.getElementById('shopName').value || 'TOLIYO BILL';
+    const cust = document.getElementById('custName').value;
+    const bNo = document.getElementById('billNo').innerText;
+    const bDate = document.getElementById('billDate').innerText;
+
+    let msg = `*🧾 ${shop}*\n`;
+    msg += `बिल नं: ${bNo} | तारीख: ${bDate}\n`;
+    if (cust) msg += `ग्राहक: ${cust}\n`;
+    msg += `------------------------\n`;
+
+    items.forEach((it, idx) => {
+      let rowTotal = Math.round(it.qty * it.rate);
+      msg += `${idx + 1}. ${it.name} (${it.qty} ${it.unit} × ₹${it.rate}) = *₹${rowTotal}*\n`;
+    });
+
+    msg += `------------------------\n`;
+    msg += `*कुल टोटल: ₹${document.getElementById('totalAmt').innerText}*\n\n_धन्यवाद! फिर पधारें 🙏_`;
+
+    // अगला बिल नंबर सेव करें
+    localStorage.setItem('toliyo_bill_no', parseInt(savedBillNo) + 1);
+
+    window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
+  }
+</script>
+
+</body>
+</html>
+
