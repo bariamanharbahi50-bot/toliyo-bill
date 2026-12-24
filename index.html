@@ -9,16 +9,20 @@
 body{font-family:system-ui,sans-serif;background:#0f172a;margin:0;padding:12px;color:#fff}
 .box{max-width:480px;margin:auto;background:#1e293b;border-radius:18px;padding:18px}
 h1{text-align:center;color:#38bdf8;margin:5px 0}
-.sub{text-align:center;color:#94a3b8;font-size:14px;margin-bottom:15px}
-.meta{display:flex;justify-content:space-between;background:#0f172a;padding:10px;border-radius:10px;font-size:14px}
-.step{background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;margin-top:16px}
+.sub{text-align:center;color:#94a3b8;font-size:14px;margin-bottom:14px}
+.tabs{display:flex;gap:8px;margin-bottom:14px}
+.tabs button{flex:1;padding:14px 6px;border:0;border-radius:12px;font-size:15px;font-weight:bold;background:#334155;color:#fff}
+.tabs button.on{background:#facc15;color:#000}
+.step{background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;margin-top:14px}
 .step h2{font-size:17px;margin:0 0 12px;color:#facc15}
 label{display:block;font-size:14px;color:#cbd5e1;margin:10px 0 5px}
 input,select{width:100%;padding:13px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:16px}
 .row{display:flex;gap:8px}.row>div{flex:1}
-.mic{width:100%;background:#ef4444;color:#fff;border:0;padding:16px;border-radius:12px;font-size:17px;font-weight:bold;margin-top:5px}
+.mic{width:100%;background:#ef4444;color:#fff;border:0;padding:16px;border-radius:12px;font-size:17px;font-weight:bold}
+.bigmic{width:100%;background:#ef4444;color:#fff;border:0;padding:26px 10px;border-radius:16px;font-size:20px;font-weight:bold}
+.bigmic.live{background:#22c55e}
 .add{width:100%;background:#38bdf8;color:#000;border:0;padding:15px;border-radius:12px;font-size:17px;font-weight:bold;margin-top:14px}
-.or{text-align:center;color:#94a3b8;margin:14px 0 5px}
+.heard{background:#1e293b;border:1px dashed #38bdf8;border-radius:10px;padding:12px;margin-top:12px;font-size:16px;min-height:48px}
 table{width:100%;border-collapse:collapse;margin-top:10px}
 th,td{padding:9px 5px;border-bottom:1px solid #334155;text-align:left;font-size:15px}
 th{color:#38bdf8}
@@ -27,25 +31,23 @@ th{color:#38bdf8}
 .btns{display:flex;gap:10px}
 .wa,.print{flex:1;padding:15px;border:0;border-radius:12px;font-size:16px;font-weight:bold;color:#fff}
 .wa{background:#22c55e}.print{background:#64748b}
-@media print{body{background:#fff}.box{background:#fff;color:#000}.no-print{display:none!important}th,td{color:#000}}
+.hide{display:none}
 </style>
 </head>
 <body>
 <div class="box">
 <h1>🧾 TOLIYO BILL</h1>
-<div class="sub">बोलकर या लिखकर 5 सेकंड में बिल बनाएं</div>
-<div class="meta"><span>बिल नं: <b id="billNo">#101</b></span><span>तारीख: <b id="billDate"></b></span></div>
+<div class="sub">बोलकर 5 सेकंड में बिल बनाएं</div>
 
-<div class="step">
-<h2>1️⃣ दुकान और ग्राहक</h2>
+<div class="tabs">
+<button id="tab1" class="on" onclick="showPage(1)">1. टिक वाला बिल</button>
+<button id="tab2" onclick="showPage(2)">2. बिना टिक, बोलते जाओ</button>
+</div>
+
 <label>आपकी दुकान का नाम</label>
 <input id="shopName" placeholder="जैसे: Shiv Cutlery Store">
 <label>ग्राहक का नाम</label>
 <input id="custName" placeholder="जैसे: रमेश भाई">
-</div>
-
-<div class="step no-print">
-<h2>2️⃣ सामान जोड़ो</h2>
 <label>भाषा चुनो</label>
 <select id="langSelect">
 <option value="hi-IN">हिंदी</option>
@@ -53,87 +55,127 @@ th{color:#38bdf8}
 <option value="mr-IN">मराठी</option>
 <option value="en-IN">English</option>
 </select>
-<button class="mic" id="micBtn" onclick="startVoice()">🎤 बोलकर सामान जोड़ें</button>
-<div style="text-align:center;color:#94a3b8;font-size:13px;margin-top:8px" id="voiceStatus">बोलो: "2 दर्जन चम्मच 240"</div>
 
-<div class="or">- या लिखकर जोड़ो -</div>
-
+<!-- PAGE 1 : TICK WALA, Jaisa tha waisa -->
+<div id="page1" class="step">
+<h2>🎤 बोलो, फिर टिक ✓ करो</h2>
+<button class="mic" id="micBtn1" onclick="voiceOnce()">🎤 बोलकर सामान जोड़ें</button>
+<div class="heard" id="heard1">बोलो: "2 दर्जन चम्मच 240"</div>
 <label>सामान का नाम</label>
 <input id="itemName" placeholder="जैसे: चम्मच">
 <div class="row">
 <div><label>कितना?</label><input type="number" id="itemQty" value="1"></div>
-<div><label>क्या है?</label>
-<select id="itemUnit"><option>दर्जन</option><option>पीस</option><option>किलो</option><option>पैकेट</option></select></div>
-<div><label>1 का रेट ₹</label><input type="number" id="itemRate" placeholder="120"></div>
+<div><label>क्या है?</label><select id="itemUnit"><option>दर्जन</option><option>पीस</option><option>किलो</option><option>पैकेट</option></select></div>
+<div><label>कुल रकम ₹</label><input type="number" id="itemAmt" placeholder="240"></div>
 </div>
-<button class="add" onclick="addManual()">+ बिल में जोड़ो</button>
+<button class="add" onclick="addTick()">✓ टिक करके बिल में जोड़ो</button>
+</div>
+
+<!-- PAGE 2 : BINA TICK -->
+<div id="page2" class="step hide">
+<h2>🎤 बिना टिक, बस बोलते जाओ</h2>
+<button class="bigmic" id="micBtn2" onclick="toggleLive()">🎤 बिल शुरू करो</button>
+<div class="heard" id="heard2">एक-एक करके बोलो:<br>"2 दर्जन चम्मच 240"<br>फिर "1 दर्जन प्लेट 600"<br>खत्म हो तो बोलो "हो गया"</div>
+<button class="add" style="background:#475569;color:#fff" onclick="undoLast()">↩ आखिरी वाला हटाओ</button>
 </div>
 
 <div class="step">
-<h2>3️⃣ आपका बिल तैयार है</h2>
+<h2>🧾 आपका बिल</h2>
 <table>
-<thead><tr><th>सामान</th><th>कितना</th><th>रेट</th><th>कुल ₹</th><th class="no-print"></th></tr></thead>
-<tbody id="billBody"><tr><td colspan="5" style="color:#94a3b8">अभी कोई सामान नहीं जोड़ा</td></tr></tbody>
+<thead><tr><th>सामान</th><th>कितना</th><th>कुल ₹</th><th></th></tr></thead>
+<tbody id="billBody"></tbody>
 </table>
 <div class="total">कुल टोटल: ₹<span id="totalAmt">0</span></div>
-<div class="btns no-print">
+<div class="btns">
 <button class="wa" onclick="shareWhatsApp()">📱 WhatsApp पर भेजें</button>
 <button class="print" onclick="window.print()">🖨️ PDF / प्रिंट</button>
 </div>
+<div style="color:#94a3b8;font-size:12px;margin-top:12px;text-align:center">ये Estimate / सादा बिल है, GST Tax Invoice नहीं है।</div>
 </div>
 </div>
 
 <script>
-let items=[];
-let no=localStorage.getItem('toliyo_no')||101;
-document.getElementById('billNo').innerText='#'+no;
-document.getElementById('billDate').innerText=new Date().toLocaleDateString('en-IN');
-document.getElementById('shopName').value=localStorage.getItem('toliyo_shop')||'';
+let items=[], live=false, recog=null;
+shopName.value=localStorage.getItem('toliyo_shop')||'';
 
+function showPage(n){
+ page1.classList.toggle('hide',n!=1);
+ page2.classList.toggle('hide',n!=2);
+ tab1.classList.toggle('on',n==1);
+ tab2.classList.toggle('on',n==2);
+ if(n==1 && live) toggleLive();
+}
 function render(){
- let body=document.getElementById('billBody'),total=0;
- if(!items.length){body.innerHTML='<tr><td colspan="5" style="color:#94a3b8">अभी कोई सामान नहीं जोड़ा</td></tr>';}
- else body.innerHTML=items.map((it,i)=>{
-  let t=Math.round(it.qty*it.rate); total+=t;
-  return `<tr><td>${it.name}</td><td>${it.qty} ${it.unit}</td><td>₹${it.rate}</td><td>₹${t}</td><td class="no-print"><button class="del" onclick="items.splice(${i},1);render()">✖</button></td></tr>`;
- }).join('');
- document.getElementById('totalAmt').innerText=total;
+ let total=0;
+ billBody.innerHTML = items.length ? items.map((it,i)=>{
+  total+=it.amt;
+  return `<tr><td>${it.name}</td><td>${it.qty} ${it.unit}</td><td>₹${it.amt}</td><td><button class="del" onclick="items.splice(${i},1);render()">✖</button></td></tr>`;
+ }).join('') : '<tr><td colspan="4" style="color:#94a3b8">अभी कोई सामान नहीं जोड़ा</td></tr>';
+ totalAmt.innerText=total;
 }
-function addManual(){
- let name=itemName.value.trim(),qty=parseFloat(itemQty.value)||1,unit=itemUnit.value,rate=parseFloat(itemRate.value);
- if(!name||!rate) return alert('सामान का नाम और रेट लिखो भाई');
- items.push({name,qty,unit,rate}); itemName.value='';itemRate.value='';itemQty.value=1; render();
+function parseBolna(text){
+ let nums=text.match(/\d+(\.\d+)?/g);
+ if(!nums) return null;
+ let qty=1, unit='पीस';
+ if(text.includes('दर्जन'))unit='दर्जन';
+ if(text.includes('किलो'))unit='किलो';
+ if(text.includes('पैकेट'))unit='पैकेट';
+ if(nums.length>=2)qty=parseFloat(nums[0]);
+ let amt=parseFloat(nums[nums.length-1]);
+ let name=text.replace(/\d+(\.\d+)?/g,'').replace(/दर्जन|पीस|किलो|पैकेट|रुपए|रुपया|₹/g,'').trim();
+ if(!name||!amt) return null;
+ return {name,qty,unit,amt:Math.round(amt)};
 }
-function startVoice(){
+/* PAGE 1 */
+function voiceOnce(){
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR) return alert('Chrome में खोलो, तभी आवाज चलेगी');
+ if(!SR)return alert('Chrome में खोलो भाई');
  let r=new SR(); r.lang=langSelect.value;
- micBtn.innerText='🔴 सुन रहा हूं... बोलो';
+ micBtn1.innerText='🔴 सुन रहा हूं... बोलो';
  r.onresult=e=>{
-  let text=e.results[0][0].transcript;
-  voiceStatus.innerText='आपने बोला: '+text;
-  let nums=text.match(/\d+(\.\d+)?/g);
-  let qty=1,unit='पीस';
-  if(text.includes('दर्जन'))unit='दर्जन';
-  if(text.includes('किलो'))unit='किलो';
-  if(nums&&nums.length>=2)qty=parseFloat(nums[0]);
-  let total=nums?parseFloat(nums[nums.length-1]):0;
-  let name=text.replace(/\d+(\.\d+)?/g,'').replace(/दर्जन|पीस|किलो|पैकेट|रुपए|₹/g,'').trim();
-  if(name&&total){items.push({name,qty,unit,rate:Math.round(total/qty)});render();}
-  else itemName.value=text;
+  let t=e.results[0][0].transcript; heard1.innerText='आपने बोला: '+t;
+  let p=parseBolna(t);
+  if(p){itemName.value=p.name;itemQty.value=p.qty;itemUnit.value=p.unit;itemAmt.value=p.amt;}
  };
- r.onend=()=>micBtn.innerText='🎤 बोलकर सामान जोड़ें';
+ r.onend=()=>micBtn1.innerText='🎤 बोलकर सामान जोड़ें';
  r.start();
 }
+function addTick(){
+ if(!itemName.value.trim()||!itemAmt.value)return alert('नाम और रकम भरो भाई');
+ items.push({name:itemName.value.trim(),qty:itemQty.value||1,unit:itemUnit.value,amt:Math.round(itemAmt.value)});
+ itemName.value='';itemAmt.value='';itemQty.value=1;render();
+}
+/* PAGE 2 : BINA TICK, AUTO ADD */
+function toggleLive(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR)return alert('Chrome में खोलो भाई');
+ if(live){live=false;recog.stop();micBtn2.innerText='🎤 बिल शुरू करो';micBtn2.classList.remove('live');return;}
+ live=true;
+ micBtn2.innerText='🔴 सुन रहा हूं... बोलते जाओ, रोकने के लिए दबाओ';
+ micBtn2.classList.add('live');
+ recog=new SR(); recog.lang=langSelect.value; recog.continuous=false;
+ recog.onresult=e=>{
+  let t=e.results[0][0].transcript.trim();
+  heard2.innerText='आपने बोला: '+t;
+  if(t.includes('हो गया')||t.includes('बस')){toggleLive();heard2.innerText='✅ हो गया, बिल तैयार है';return;}
+  if(t.includes('हटाओ')){undoLast();return;}
+  let p=parseBolna(t);
+  if(p){items.push(p);render();heard2.innerText='✅ जुड़ गया: '+p.name+' ₹'+p.amt+'\nअब दूसरा बोलो...';}
+  else heard2.innerText='समझ नहीं आया: '+t+'\nफिर बोलो: "2 दर्जन चम्मच 240"';
+ };
+ recog.onend=()=>{ if(live){try{recog.start()}catch(e){}} };
+ recog.onerror=()=>{};
+ recog.start();
+}
+function undoLast(){items.pop();render();}
 function shareWhatsApp(){
- if(!items.length) return alert('पहले सामान जोड़ो भाई');
+ if(!items.length)return alert('पहले सामान जोड़ो भाई');
  localStorage.setItem('toliyo_shop',shopName.value);
- let msg=`*${shopName.value||'TOLIYO BILL'}*\nबिल नं: #${no} | तारीख: ${billDate.innerText}\n`;
+ let msg=`*${shopName.value||'TOLIYO BILL'}*\n`;
  if(custName.value)msg+=`ग्राहक: ${custName.value}\n`;
  msg+='----------------\n';
- items.forEach((it,i)=>msg+=`${i+1}. ${it.name} - ${it.qty} ${it.unit} x ₹${it.rate} = ₹${Math.round(it.qty*it.rate)}\n`);
+ items.forEach((it,i)=>msg+=`${i+1}. ${it.name} - ${it.qty} ${it.unit} = ₹${it.amt}\n`);
  msg+=`----------------\n*कुल टोटल: ₹${totalAmt.innerText}*`;
- localStorage.setItem('toliyo_no',parseInt(no)+1);
  window.open('https://wa.me/?text='+encodeURIComponent(msg),'_blank');
 }
 render();
