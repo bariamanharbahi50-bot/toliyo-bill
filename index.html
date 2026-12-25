@@ -194,3 +194,230 @@
 <FollowUp>
 
 </FollowUp>
+  <script>
+    var items = [];
+    var currentLang = 'hi-IN';
+    var masterItems = JSON.parse(localStorage.getItem('toliyo_master_items')) || [
+      { name: 'स्टील चम्मच', unit: 'दर्जन', rate: 120 },
+      { name: 'चाय की छन्नी', unit: 'पीस', rate: 30 },
+      { name: 'चाकू सेट', unit: 'सेट', rate: 361 }
+    ];
+
+    window.onload = function () {
+      var savedShop = localStorage.getItem('toliyo_shop_name');
+      if (savedShop) document.getElementById('shopName').value = savedShop;
+      updateDatalist();
+      renderBill();
+      renderMasterList();
+    };
+
+    function saveShopName() {
+      localStorage.setItem('toliyo_shop_name', document.getElementById('shopName').value);
+    }
+
+    function showPage(page) {
+      document.getElementById('billPage').classList.toggle('hidden', page === 'rate');
+      document.getElementById('rateListPage').classList.toggle('hidden', page !== 'rate');
+    }
+
+    function toggleRatePage() {
+      var isHidden = document.getElementById('rateListPage').classList.contains('hidden');
+      showPage(isHidden ? 'rate' : 'bill');
+    }
+
+    function toggleLanguage() {
+      currentLang = (currentLang === 'hi-IN') ? 'en-IN' : 'hi-IN';
+      document.getElementById('langLabel').innerText = (currentLang === 'hi-IN') ? 'हिंदी' : 'English';
+    }
+
+    function updateDatalist() {
+      var dl = document.getElementById('savedItemsDatalist');
+      dl.innerHTML = '';
+      for (var i = 0; i < masterItems.length; i++) {
+        var opt = document.createElement('option');
+        opt.value = masterItems[i].name;
+        dl.appendChild(opt);
+      }
+    }
+
+    function autoFillItem() {
+      var val = document.getElementById('itemName').value.trim().toLowerCase();
+      for (var i = 0; i < masterItems.length; i++) {
+        if (masterItems[i].name.toLowerCase() === val) {
+          document.getElementById('itemUnit').value = masterItems[i].unit;
+          document.getElementById('itemRate').value = masterItems[i].rate;
+          break;
+        }
+      }
+    }
+
+    function saveMasterItem() {
+      var name = document.getElementById('masterName').value.trim();
+      var unit = document.getElementById('masterUnit').value;
+      var rate = parseFloat(document.getElementById('masterRate').value);
+      if (!name || isNaN(rate)) {
+        alert('कृपया आइटम का नाम और दर लिखें।');
+        return;
+      }
+      var idx = -1;
+      for (var i = 0; i < masterItems.length; i++) {
+        if (masterItems[i].name.toLowerCase() === name.toLowerCase()) { idx = i; break; }
+      }
+      if (idx > -1) masterItems[idx] = { name: name, unit: unit, rate: rate };
+      else masterItems.push({ name: name, unit: unit, rate: rate });
+
+      localStorage.setItem('toliyo_master_items', JSON.stringify(masterItems));
+      document.getElementById('masterName').value = '';
+      document.getElementById('masterRate').value = '';
+      updateDatalist();
+      renderMasterList();
+    }
+
+    function editMasterItem(i) {
+      document.getElementById('masterName').value = masterItems[i].name;
+      document.getElementById('masterUnit').value = masterItems[i].unit;
+      document.getElementById('masterRate').value = masterItems[i].rate;
+      document.getElementById('masterRate').focus();
+    }
+
+    function deleteMasterItem(i) {
+      masterItems.splice(i, 1);
+      localStorage.setItem('toliyo_master_items', JSON.stringify(masterItems));
+      updateDatalist();
+      renderMasterList();
+    }
+
+    function renderMasterList() {
+      var q = document.getElementById('searchMaster').value.trim().toLowerCase();
+      var tbody = document.getElementById('masterBody');
+      tbody.innerHTML = '';
+      for (var i = 0; i < masterItems.length; i++) {
+        var item = masterItems[i];
+        if (!q || item.name.toLowerCase().indexOf(q) !== -1) {
+          var tr = document.createElement('tr');
+          tr.innerHTML = '<td>' + item.name + '</td><td>' + item.unit + '</td><td style="text-align:right;">₹' + item.rate + '</td><td style="text-align:center;"><button type="button" class="edit-btn" onclick="editMasterItem(' + i + ')">✏️</button><button type="button" class="del-btn" onclick="deleteMasterItem(' + i + ')">X</button></td>';
+          tbody.appendChild(tr);
+        }
+      }
+    }
+
+    function renderBill() {
+      var tbody = document.getElementById('billBody');
+      tbody.innerHTML = '';
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty-msg">आइटम लिस्ट बनाएं (ऊपर लिखें या नीचे माइक दबाएं)</td></tr>';
+        document.getElementById('grandTotal').innerText = '0';
+        return;
+      }
+      var total = 0;
+      for (var i = 0; i < items.length; i++) {
+        var item = items[i];
+        total += item.amount;
+        var tr = document.createElement('tr');
+        tr.innerHTML = '<td class="col-item">' + item.name + '</td><td class="col-qty">' + item.qty + ' ' + item.unit + '</td><td class="col-rate">₹' + item.rate + '</td><td class="col-amt"><strong>₹' + item.amount + '</strong></td><td class="col-del"><button type="button" class="del-btn" onclick="deleteItem(' + i + ')">X</button></td>';
+        tbody.appendChild(tr);
+      }
+      document.getElementById('grandTotal').innerText = Math.round(total * 100) / 100;
+    }
+
+    function addItem() {
+      var name = document.getElementById('itemName').value.trim();
+      var qty = parseFloat(document.getElementById('itemQty').value) || 1;
+      var unit = document.getElementById('itemUnit').value;
+      var rate = parseFloat(document.getElementById('itemRate').value);
+      if (!name || isNaN(rate)) {
+        alert('कृपया आइटम का नाम और दर (₹) लिखें।');
+        return;
+      }
+      items.push({ name: name, qty: qty, unit: unit, rate: rate, amount: Math.round(qty * rate * 100) / 100 });
+      document.getElementById('itemName').value = '';
+      document.getElementById('itemQty').value = '1';
+      document.getElementById('itemRate').value = '';
+      document.getElementById('itemName').focus();
+      renderBill();
+    }
+
+    function deleteItem(i) {
+      items.splice(i, 1);
+      renderBill();
+    }
+
+    function printPDF() {
+      showPage('bill');
+      document.getElementById('printShopName').innerText = document.getElementById('shopName').value.trim() || 'TOLIYO BILL';
+      document.getElementById('printCustomerName').innerText = document.getElementById('customerName').value.trim() || 'ग्राहक';
+      document.getElementById('printDate').innerText = new Date().toLocaleDateString('hi-IN');
+      window.print();
+    }
+
+    function shareWhatsApp() {
+      if (items.length === 0) {
+        alert('बिल खाली है, पहले सामान जोड़ें।');
+        return;
+      }
+      var shop = document.getElementById('shopName').value.trim() || 'TOLIYO BILL';
+      var customer = document.getElementById('customerName').value.trim();
+      var msg = '*' + shop.toUpperCase() + '*\nदिनांक: ' + new Date().toLocaleDateString('hi-IN') + '\n';
+      if (customer) msg += 'ग्राहक: ' + customer + '\n';
+      msg += '--------------------------\n';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        msg += (i + 1) + '. ' + it.name + ' (' + it.qty + ' ' + it.unit + ' x ₹' + it.rate + ') = *₹' + it.amount + '*\n';
+      }
+      msg += '--------------------------\n*कुल टोटल: ₹' + document.getElementById('grandTotal').innerText + '*\nधन्यवाद!';
+      window.open('https://wa.me' + encodeURIComponent(msg), '_blank');
+    }
+
+    function startVoice() {
+      showPage('bill');
+      var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('आपके ब्राउज़र में वॉइस इनपुट सपोर्ट नहीं है।');
+        return;
+      }
+      var recognition = new SpeechRecognition();
+      recognition.lang = currentLang;
+      var btn = document.getElementById('voiceBtn');
+      var label = document.getElementById('micLabel');
+      btn.classList.add('listening');
+      label.innerText = 'सुन रहा है...';
+
+      recognition.onresult = function (e) {
+        var transcript = e.results[0][0].transcript.trim();
+        var match = transcript.match(/^(.*?)(\d+(?:\.\d+)?)$/);
+        if (match) {
+          var spokenName = match[1].trim();
+          var spokenNum = parseFloat(match[2]);
+          var saved = null;
+          for (var i = 0; i < masterItems.length; i++) {
+            if (masterItems[i].name.toLowerCase() === spokenName.toLowerCase()) { saved = masterItems[i]; break; }
+          }
+          if (saved) {
+            items.push({ name: saved.name, qty: spokenNum, unit: saved.unit, rate: saved.rate, amount: Math.round(spokenNum * saved.rate * 100) / 100 });
+          } else if (spokenName && !isNaN(spokenNum)) {
+            items.push({ name: spokenName, qty: 1, unit: 'पीस', rate: spokenNum, amount: spokenNum });
+          }
+          renderBill();
+        } else {
+          var found = null;
+          for (var j = 0; j < masterItems.length; j++) {
+            if (masterItems[j].name.toLowerCase() === transcript.toLowerCase()) { found = masterItems[j]; break; }
+          }
+          document.getElementById('itemName').value = found ? found.name : transcript;
+          if (found) {
+            document.getElementById('itemUnit').value = found.unit;
+            document.getElementById('itemRate').value = found.rate;
+          }
+        }
+      };
+
+      recognition.onend = function () {
+        btn.classList.remove('listening');
+        label.innerText = 'माइक';
+      };
+
+      recognition.start();
+    }
+  </script>
+</body>
+</html>
