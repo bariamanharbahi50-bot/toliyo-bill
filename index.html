@@ -668,6 +668,132 @@
       const unit = document.getElementById('itemUnit').value;
       const rate = parseFloat(document.getElementById('itemRate').value);
 
-      if (!name || isNaN(rate)) {
+              alert('कृपया आइटम का नाम और दर (₹) लिखें।');
+        return;
+      }
+
+      const amount = Math.round(qty * rate * 100) / 100;
+      items.push({ name, qty, unit, rate, amount });
+
+      document.getElementById('itemName').value = '';
+      document.getElementById('itemQty').value = '1';
+      document.getElementById('itemRate').value = '';
+      document.getElementById('itemName').focus();
+
+      renderBill();
+    }
+
+    function deleteItem(index) {
+      items.splice(index, 1);
+      renderBill();
+    }
+
+    function printPDF() {
+      showPage('bill');
+      const shop = document.getElementById('shopName').value.trim() || 'TOLIYO BILL';
+      const customer = document.getElementById('customerName').value.trim() || 'ग्राहक';
+      const today = new Date().toLocaleDateString('hi-IN');
+
+      document.getElementById('printShopName').innerText = shop;
+      document.getElementById('printCustomerName').innerText = customer;
+      document.getElementById('printDate').innerText = today;
+
+      window.print();
+    }
+
+    function shareWhatsApp() {
+      if (items.length === 0) {
+        alert('बिल खाली है, पहले सामान जोड़ें।');
+        return;
+      }
+
+      const shop = document.getElementById('shopName').value.trim() || 'TOLIYO BILL';
+      const customer = document.getElementById('customerName').value.trim();
+      const today = new Date().toLocaleDateString('hi-IN');
+      const total = document.getElementById('grandTotal').innerText;
+
+      let msg = `*${shop.toUpperCase()}*\n`;
+      msg += `दिनांक: ${today}\n`;
+      if (customer) msg += `ग्राहक: ${customer}\n`;
+      msg += `--------------------------\n`;
+
+      items.forEach((item, i) => {
+        msg += `${i + 1}. ${item.name} (${item.qty} ${item.unit} x ₹${item.rate}) = *₹${item.amount}*\n`;
+      });
+
+      msg += `--------------------------\n`;
+      msg += `*कुल टोटल: ₹${total}*\n`;
+      msg += `धन्यवाद!`;
+
+      const url = `https://wa.me{encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+    function startVoice() {
+      showPage('bill');
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('आपके ब्राउज़र में वॉइस इनपुट सपोर्ट नहीं है।');
+        return;
+      }
+
+      const recognition = new SpeechRecognition();
+      recognition.lang = currentLang;
+      const btn = document.getElementById('voiceBtn');
+      const label = document.getElementById('micLabel');
+
+      btn.classList.add('listening');
+      label.innerText = 'सुन रहा है...';
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.trim();
+        const match = transcript.match(/^(.*?)(\d+(?:\.\d+)?)$/);
+
+        if (match) {
+          const spokenName = match[1].trim();
+          const spokenNum = parseFloat(match[2]);
+          const saved = masterItems.find((m) => m.name.toLowerCase() === spokenName.toLowerCase());
+
+          if (saved) {
+            const amount = Math.round(spokenNum * saved.rate * 100) / 100;
+            items.push({
+              name: saved.name,
+              qty: spokenNum,
+              unit: saved.unit,
+              rate: saved.rate,
+              amount: amount
+            });
+            renderBill();
+          } else if (spokenName && !isNaN(spokenNum)) {
+            items.push({
+              name: spokenName,
+              qty: 1,
+              unit: 'पीस',
+              rate: spokenNum,
+              amount: spokenNum
+            });
+            renderBill();
+          }
+        } else {
+          const saved = masterItems.find((m) => m.name.toLowerCase() === transcript.toLowerCase());
+          document.getElementById('itemName').value = saved ? saved.name : transcript;
+          if (saved) {
+            document.getElementById('itemUnit').value = saved.unit;
+            document.getElementById('itemRate').value = saved.rate;
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        btn.classList.remove('listening');
+        label.innerText = 'माइक';
+      };
+
+      recognition.start();
+    }
+  </script>
+</body>
+</html>
+
         
       
