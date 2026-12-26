@@ -1,69 +1,217 @@
-  // फोटो को छोटा (Compress) करने वाला स्मार्ट फंक्शन
-  function compressImage(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = (e) => {
-        const img = new Image();
-        img.src = e.target.result;
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 1024;
-          let width = img.width;
-          let height = img.height;
-          if (width > MAX_WIDTH) {
-            height *= MAX_WIDTH / width;
-            width = MAX_WIDTH;
-          }
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-          resolve(dataUrl.split(',')[1]);
-        };
-        img.onerror = reject;
-      };
-      reader.onerror = reject;
-    });
-  }
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOLIYO BILL - AI पर्ची स्कैनर</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding-bottom: 90px; }
+    .container { max-width: 500px; margin: 0 auto; padding: 14px; }
 
-  async function handleImageUpload(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    const apiKey = localStorage.getItem('toliyo_gemini_key');
-    document.getElementById('loaderModal').classList.remove('hidden');
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .brand { font-size: 20px; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 6px; }
+    .key-btn { background: #1e293b; color: #fbbf24; border: 1px solid #334155; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
 
-    try {
-      const base64Data = await compressImage(file);
-
-      const promptText = `You are a smart Indian shop billing assistant. Read the shopping list in this image. Match items with this saved rate list: ${JSON.stringify(rateList)}. Return ONLY a valid JSON array with no markdown: [{"name":"Item Name","qty":1,"unit":"पीस","rate":100}]. Use the exact saved name, unit, and rate if matched, else 0.`;
-
-      const res = await fetch(`https://googleapis.com{encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: "image/jpeg", data: base64Data } }] }]
-        })
-      });
-
-      const data = await res.json();
-      if (data.error) throw new Error(data.error.message);
-
-      let txt = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
-      const items = JSON.parse(txt);
-
-      items.forEach(i => {
-        const q = parseFloat(i.qty) || 1;
-        const r = parseFloat(i.rate) || 0;
-        billItems.push({ name: i.name, qty: q, unit: i.unit || 'पीस', rate: r, amount: q * r });
-      });
-      renderBill();
-    } catch (err) {
-      alert('समस्या आई: ' + err.message + '\n(कृपया अपना इंटरनेट कनेक्शन और API Key चेक करें)');
-    } finally {
-      document.getElementById('loaderModal').classList.add('hidden');
-      event.target.value = '';
+    input, select {
+      width: 100%; background: #1e293b; border: 1px solid #334155; color: #fff;
+      padding: 11px 12px; border-radius: 10px; font-size: 15px; outline: none;
     }
-  }
-  
+    input:focus, select:focus { border-color: #38bdf8; }
+    .mb-10 { margin-bottom: 10px; }
+
+    .customer-scan-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .customer-scan-row input { flex: 1; }
+    .scan-btn {
+      background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff; border: none;
+      padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 700;
+      display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap;
+    }
+
+    .add-row { display: flex; gap: 6px; margin-bottom: 12px; align-items: center; }
+    .add-row .item-in { flex: 2.2; }
+    .add-row .qty-in { flex: 0.8; text-align: center; padding: 11px 4px; }
+    .add-row .unit-in { flex: 1.1; padding: 11px 4px; }
+    .add-row .rate-in { flex: 1.1; padding: 11px 6px; }
+    .add-btn {
+      background: #2563eb; color: #fff; border: none; width: 42px; height: 42px;
+      border-radius: 10px; font-size: 22px; font-weight: bold; cursor: pointer; flex-shrink: 0;
+    }
+
+    .table-box { background: #1e293b; border-radius: 12px; border: 1px solid #334155; overflow: hidden; margin-bottom: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { background: #0f172a; color: #94a3b8; font-weight: 600; padding: 10px 8px; text-align: left; font-size: 13px; }
+    td { padding: 10px 8px; border-top: 1px solid #334155; }
+    .num { text-align: right; }
+    .del-btn { background: #ef4444; color: #fff; border: none; padding: 4px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+    .empty-msg { text-align: center; color: #64748b; padding: 24px 10px; font-size: 14px; }
+
+    .total-bar { text-align: right; font-size: 22px; font-weight: 800; color: #10b981; margin-bottom: 12px; }
+
+    .bottom-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid #1e293b;
+      display: flex; justify-content: space-around; padding: 8px 6px; max-width: 500px; margin: 0 auto; gap: 6px;
+    }
+    .nav-btn {
+      flex: 1; border: none; border-radius: 10px; padding: 8px 4px; color: #fff;
+      font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    }
+    .btn-wa { background: #16a34a; }
+    .btn-mic { background: #dc2626; }
+    .btn-pdf { background: #334155; }
+    .btn-list { background: #7c3aed; }
+    .btn-lang { background: #0284c7; }
+
+    .hidden { display: none !important; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex;
+      align-items: center; justify-content: center; padding: 16px; z-index: 100;
+    }
+    .modal { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; width: 100%; max-width: 400px; text-align: center; }
+    .modal h3 { margin-bottom: 10px; color: #38bdf8; }
+    .modal p { font-size: 13px; color: #cbd5e1; margin-bottom: 12px; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .btn-primary { flex: 1; background: #2563eb; color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .btn-secondary { flex: 1; background: #334155; color: #fff; border: none; padding: 10px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid #334155; border-top-color: #f59e0b;
+      border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .key-btn, .scan-btn, .add-row, .bottom-bar, .del-btn, .hide-print { display: none !important; }
+      input { border: none; background: transparent; color: #000; font-weight: bold; padding: 2px 0; }
+      .table-box { border: 1px solid #000; background: #fff; }
+      th { background: #eee; color: #000; }
+      td { border-top: 1px solid #ccc; color: #000; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="billView" class="container">
+    <div class="header">
+      <div class="brand">🧾 TOLIYO BILL</div>
+      <button class="key-btn" onclick="openKeyModal()">🔑 AI Key</button>
+    </div>
+
+    <input type="text" id="shopName" class="mb-10" value="Shiv cutlery Store" placeholder="दुकान का नाम" />
+
+    <div class="customer-scan-row">
+      <input type="text" id="customerName" placeholder="ग्राहक का नाम" />
+      <button class="scan-btn" onclick="triggerScan()">📷 पर्ची स्कैन</button>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+    </div>
+
+    <div class="add-row">
+      <input type="text" id="itemName" class="item-in" list="savedItemsDatalist" placeholder="आइटम" oninput="autoFillRate()" />
+      <datalist id="savedItemsDatalist"></datalist>
+      <input type="number" id="itemQty" class="qty-in" value="1" min="0.1" step="any" />
+      <select id="itemUnit" class="unit-in">
+        <option value="पीस">पीस</option>
+        <option value="दर्जन">दर्जन</option>
+        <option value="किलो">किलो</option>
+        <option value="ग्राम">ग्राम</option>
+        <option value="सेट">सेट</option>
+        <option value="पैकेट">पैकेट</option>
+      </select>
+      <input type="number" id="itemRate" class="rate-in" placeholder="दर ₹" />
+      <button class="add-btn" onclick="addItem()">+</button>
+    </div>
+
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>आइटम</th>
+            <th>मात्रा</th>
+            <th class="num">दर</th>
+            <th class="num">रकम (₹)</th>
+            <th class="num hide-print">हटाएं</th>
+          </tr>
+        </thead>
+        <tbody id="billBody"></tbody>
+      </table>
+      <div id="emptyBillMsg" class="empty-msg">आइटम लिस्ट बनाएं या ऊपर 📷 पर्ची स्कैन दबाएं</div>
+    </div>
+
+    <div class="total-bar">कुल टोटल: ₹<span id="grandTotal">0</span></div>
+  </div>
+
+  <div id="rateView" class="container hidden">
+    <div class="header">
+      <button class="btn-secondary" style="flex:0; padding:8px 12px;" onclick="toggleView('bill')">⬅ वापस बिल पर</button>
+      <div class="brand">📋 आइटम रेट लिस्ट</div>
+    </div>
+
+    <input type="text" id="newRateName" class="mb-10" placeholder="आइटम का नाम (जैसे: स्टील चम्मच)" />
+    <div class="add-row">
+      <select id="newRateUnit" style="flex:1;">
+        <option value="पीस">पीस</option>
+        <option value="दर्जन">दर्जन</option>
+        <option value="किलो">किलो</option>
+        <option value="ग्राम">ग्राम</option>
+        <option value="सेट">सेट</option>
+        <option value="पैकेट">पैकेट</option>
+      </select>
+      <input type="number" id="newRatePrice" style="flex:1;" placeholder="तय दर ₹" />
+      <button class="btn-primary" style="flex:0.8; background:#16a34a;" onclick="saveRateItem()">सेव</button>
+    </div>
+
+    <div class="table-box">
+      <table>
+        <thead>
+          <tr>
+            <th>आइटम का नाम</th>
+            <th>इकाई</th>
+            <th class="num">दर (₹)</th>
+            <th class="num">हटाएं</th>
+          </tr>
+        </thead>
+        <tbody id="rateListBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="nav-btn btn-wa" onclick="shareWhatsApp()"><span>💬</span>WhatsApp</button>
+    <button class="nav-btn btn-mic" onclick="startVoice()"><span>🎤</span>माइक</button>
+    <button class="nav-btn btn-pdf" onclick="window.print()"><span>🖨️</span>PDF</button>
+    <button class="nav-btn btn-list" onclick="toggleView('rate')"><span>📋</span>रेट लिस्ट</button>
+    <button class="nav-btn btn-lang" onclick="alert('हिंदी और अंग्रेजी दोनों काम करते हैं!')"><span>🌐</span>हिंदी</button>
+  </div>
+
+  <div id="keyModal" class="modal-bg hidden">
+    <div class="modal">
+      <h3>🔑 Google Gemini API Key</h3>
+      <p>फोटो से पर्ची पढ़ने के लिए अपनी फ्री Gemini API Key पेस्ट करें:</p>
+      <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeKeyModal()">बंद करें</button>
+        <button class="btn-primary" onclick="saveApiKey()">सेव करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loaderModal" class="modal-bg hidden">
+    <div class="modal">
+      <div class="spinner"></div>
+      <h3>पर्ची पढ़ी जा रही है...</h3>
+      <p>AI आपकी पर्ची के आइटम और रेट लिस्ट का मिलान कर रहा है।</p>
+    </div>
+  </div>
+
+<script>
+  let billItems = [];
+  let rateList = JSON.parse(localStorage.getItem('toliyo_rates')) || [
+    { name: "स्टील चम्मच", unit: "दर्जन", rate: 120 },
+    { name: "चाय की छन्नी", unit: "पीस", rate: 30 },
+    { name: "चाकू सेट", unit: "सेट", rate: 361 }
+  ];
+
+  function toggleView(view) {
+    document.getElementById('billView').classList.toggle('hidden', view !== 'bill');
+    
