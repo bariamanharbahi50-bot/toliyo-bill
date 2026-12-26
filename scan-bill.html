@@ -213,5 +213,210 @@
   ];
 
   function toggleView(view) {
-    document.getElementById('billView').classList.toggle('hidden', view !== 'bill');
-    
+  
+        document.getElementById('rateView').classList.toggle('hidden', view !== 'rate');
+  }
+
+  function openKeyModal() {
+    document.getElementById('apiKeyInput').value = localStorage.getItem('toliyo_gemini_key') || '';
+    document.getElementById('keyModal').classList.remove('hidden');
+  }
+
+  function closeKeyModal() {
+    document.getElementById('keyModal').classList.add('hidden');
+  }
+
+  function saveApiKey() {
+    const key = document.getElementById('apiKeyInput').value.trim();
+    localStorage.setItem('toliyo_gemini_key', key);
+    closeKeyModal();
+    alert('API Key सेव हो गई!');
+  }
+
+  function saveRateItem() {
+    const name = document.getElementById('newRateName').value.trim();
+    const unit = document.getElementById('newRateUnit').value;
+    const rate = parseFloat(document.getElementById('newRatePrice').value);
+    if (!name || isNaN(rate)) return alert('आइटम का नाम और दर लिखें');
+
+    const idx = rateList.findIndex(i => i.name.toLowerCase() === name.toLowerCase());
+    if (idx > -1) rateList[idx] = { name, unit, rate };
+    else rateList.push({ name, unit, rate });
+
+    localStorage.setItem('toliyo_rates', JSON.stringify(rateList));
+    document.getElementById('newRateName').value = '';
+    document.getElementById('newRatePrice').value = '';
+    renderRateList();
+  }
+
+  function deleteRateItem(idx) {
+    rateList.splice(idx, 1);
+    localStorage.setItem('toliyo_rates', JSON.stringify(rateList));
+    renderRateList();
+  }
+
+  function renderRateList() {
+    const tbody = document.getElementById('rateListBody');
+    const datalist = document.getElementById('savedItemsDatalist');
+    tbody.innerHTML = '';
+    datalist.innerHTML = '';
+    rateList.forEach((item, idx) => {
+      tbody.innerHTML += `<tr><td>${item.name}</td><td>${item.unit}</td><td class="num">₹${item.rate}</td><td class="num"><button class="del-btn" onclick="deleteRateItem(${idx})">X</button></td></tr>`;
+      datalist.innerHTML += `<option value="${item.name}">`;
+    });
+  }
+
+  function autoFillRate() {
+    const val = document.getElementById('itemName').value.trim().toLowerCase();
+    const found = rateList.find(i => i.name.toLowerCase() === val);
+    if (found) {
+      document.getElementById('itemUnit').value = found.unit;
+      document.getElementById('itemRate').value = found.rate;
+    }
+  }
+
+  function addItem() {
+    const name = document.getElementById('itemName').value.trim();
+    const qty = parseFloat(document.getElementById('itemQty').value) || 1;
+    const unit = document.getElementById('itemUnit').value;
+    const rate = parseFloat(document.getElementById('itemRate').value) || 0;
+    if (!name) return alert('आइटम का नाम लिखें');
+
+    billItems.push({ name, qty, unit, rate, amount: qty * rate });
+    document.getElementById('itemName').value = '';
+    document.getElementById('itemQty').value = '1';
+    document.getElementById('itemRate').value = '';
+    renderBill();
+  }
+
+  function deleteBillItem(idx) {
+    billItems.splice(idx, 1);
+    renderBill();
+  }
+
+  function renderBill() {
+    const tbody = document.getElementById('billBody');
+    const emptyMsg = document.getElementById('emptyBillMsg');
+    tbody.innerHTML = '';
+    let total = 0;
+
+    if (billItems.length === 0) {
+      emptyMsg.classList.remove('hidden');
+    } else {
+      emptyMsg.classList.add('hidden');
+      billItems.forEach((item, idx) => {
+        total += item.amount;
+        tbody.innerHTML += `<tr><td>${item.name}</td><td>${item.qty} ${item.unit}</td><td class="num">${item.rate}</td><td class="num">${item.amount.toFixed(0)}</td><td class="num hide-print"><button class="del-btn" onclick="deleteBillItem(${idx})">X</button></td></tr>`;
+      });
+    }
+    document.getElementById('grandTotal').innerText = total.toFixed(0);
+  }
+
+  function triggerScan() {
+    const apiKey = localStorage.getItem('toliyo_gemini_key');
+    if (!apiKey) {
+      alert('पहले ऊपर "🔑 AI Key" बटन दबाकर अपनी फ्री Gemini API Key डालें।');
+      openKeyModal();
+      return;
+    }
+    document.getElementById('cameraInput').click();
+  }
+
+  function compressImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (e) => {
+        const img = new Image();
+        img.src = e.target.result;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 1024;
+          let width = img.width;
+          let height = img.height;
+          if (width > MAX_WIDTH) {
+            height *= MAX_WIDTH / width;
+            width = MAX_WIDTH;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          resolve(dataUrl.split(',')[1]);
+        };
+        img.onerror = reject;
+      };
+      reader.onerror = reject;
+    });
+  }
+
+  async function handleImageUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const apiKey = (localStorage.getItem('toliyo_gemini_key') || '').trim();
+    document.getElementById('loaderModal').classList.remove('hidden');
+
+    try {
+      const base64Data = await compressImage(file);
+
+      const promptText = `You are a smart Indian shop billing assistant. Read the shopping list in this image. Match items with this saved rate list: ${JSON.stringify(rateList)}. Return ONLY a valid JSON array with no markdown: [{"name":"Item Name","qty":1,"unit":"पीस","rate":100}]. Use the exact saved name, unit, and rate if matched, else 0.`;
+
+      const url = "https://googleapis.com" + encodeURIComponent(apiKey);
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: "image/jpeg", data: base64Data } }] }]
+        })
+      });
+
+      const data = await res.json();
+      if (data.error) throw new Error(data.error.message);
+
+      let txt = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+      const items = JSON.parse(txt);
+
+      items.forEach(i => {
+        const q = parseFloat(i.qty) || 1;
+        const r = parseFloat(i.rate) || 0;
+        billItems.push({ name: i.name, qty: q, unit: i.unit || 'पीस', rate: r, amount: q * r });
+      });
+      renderBill();
+    } catch (err) {
+      alert('समस्या आई: ' + err.message);
+    } finally {
+      document.getElementById('loaderModal').classList.add('hidden');
+      event.target.value = '';
+    }
+  }
+
+  function shareWhatsApp() {
+    if (billItems.length === 0) return alert('बिल में आइटम जोड़ें');
+    const shop = document.getElementById('shopName').value;
+    const cust = document.getElementById('customerName').value;
+    let msg = `*🧾 ${shop}*\n` + (cust ? `ग्राहक: ${cust}\n` : '') + `------------------\n`;
+    billItems.forEach((i, idx) => msg += `${idx + 1}. ${i.name} (${i.qty} ${i.unit} x ₹${i.rate}) = *₹${i.amount}*\n`);
+    msg += `------------------\n*कुल टोटल: ₹${document.getElementById('grandTotal').innerText}*`;
+    window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
+  }
+
+  function startVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return alert('वॉइस सपोर्ट उपलब्ध नहीं है');
+    const rec = new SR();
+    rec.lang = 'hi-IN';
+    rec.start();
+    rec.onresult = (e) => {
+      document.getElementById('itemName').value = e.results[0][0].transcript;
+      autoFillRate();
+    };
+  }
+
+  renderRateList();
+  renderBill();
+</script>
+</body>
+</html>
+
