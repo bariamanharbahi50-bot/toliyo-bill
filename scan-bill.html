@@ -362,8 +362,8 @@
 
       const promptText = `You are a smart Indian shop billing assistant. Read the shopping list in this image. Match items with this saved rate list: ${JSON.stringify(rateList)}. Return ONLY a valid JSON array with no markdown: [{"name":"Item Name","qty":1,"unit":"पीस","rate":100}]. Use the exact saved name, unit, and rate if matched, else 0.`;
 
-      const url = "https://googleapis.com" + encodeURIComponent(apiKey);
-
+      const url = "https://" + "https://googleapis.com" + encodeURIComponent(apiKey);
+      
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
