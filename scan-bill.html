@@ -380,7 +380,8 @@
 
       items.forEach(i => {
         const q = parseFloat(i.qty) || 1;
-        const r = parseFloat(i.rate) || 0;
+        const found = rateList.find(x => x.name.trim() === String(i.name).trim());
+const r = parseFloat(i.rate) || (found ? found.rate : 0);
         billItems.push({ name: i.name, qty: q, unit: i.unit || 'पीस', rate: r, amount: q * r });
       });
       renderBill();
