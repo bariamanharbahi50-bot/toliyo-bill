@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOLIYO BILL - पर्ची स्कैन</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app-container">
+  <div class="page-header">
+    <a href="index.html" class="back-btn">← बिल पर जाएं</a>
+    <h3 style="color:#38bdf8; font-size:17px;">📷 AI पर्ची स्कैनर</h3>
+  </div>
+
+  <!-- 1. फाइल मैनेजर / गैलरी से पर्ची चुनने का बॉक्स -->
+  <div class="scan-card">
+    <h4 style="color:#e2e8f0; margin-bottom:6px;">फाइल मैनेजर या गैलरी से पर्ची चुनें</h4>
+    <p style="color:#94a3b8; font-size:13px;">पर्ची पर लिखे आइटम और मात्रा के अनुसार रेट लिस्ट से अपने-आप रेट उठाकर सीधा बिल बन जाएगा।</p>
+    <input type="file" id="receiptFile" accept="image/*" class="hidden" onchange="scanReceipt(event)" />
+    <button type="button" class="file-pick-btn" onclick="openFileManager()">📂 फाइल मैनेजर / गैलरी खोलें</button>
+    <div id="loadingBox" class="hidden">
+      <div class="spinner"></div>
+      <p style="color:#38bdf8; font-size:14px;">AI पर्ची पढ़कर रेट लिस्ट से बिल बना रहा है...</p>
+    </div>
+  </div>
+
+  <!-- 2. Gemini API Key सेटिंग बॉक्स -->
+  <div class="scan-card" style="text-align:left;">
+    <h4 style="color:#facc15; margin-bottom:6px;">🔑 Gemini AI API Key</h4>
+    <p style="color:#94a3b8; font-size:12px; margin-bottom:8px;">पहली बार अपनी Google Gemini API Key यहाँ डालकर सेव करें:</p>
+    <input type="password" id="apiKeyInput" placeholder="AIzaSy..." style="margin-bottom:8px;" />
+    <button type="button" class="save-rate-btn" style="height:38px; width:100%;" onclick="saveKey()">Key सेव करें</button>
+  </div>
+</div>
+
+<script>
+  document.getElementById('apiKeyInput').value = localStorage.getItem('toliyo_gemini_key') || '';
+
+  function saveKey() {
+    const k = document.getElementById('apiKeyInput').value.trim();
+    if (!k) { alert('कृपया सही Key डालें'); return; }
+    localStorage.setItem('toliyo_gemini_key', k);
+    alert('AI Key सेव हो गई है! अब ऊपर से पर्ची चुनें।');
+  }
+
+  function openFileManager() {
+    if (!localStorage.getItem('toliyo_gemini_key')) {
+      alert('पहले नीचे बॉक्स में अपनी Gemini AI Key डालकर सेव करें।');
+      return;
+    }
+    document.getElementById('receiptFile').click();
+  }
+
+  function findRateFromList(name) {
+    const clean = name.trim().toLowerCase();
+    const rateList = JSON.parse(localStorage.getItem('toliyo_rate_list') || '[]');
+    return rateList.find(r => r.name.trim().toLowerCase() === clean) ||
+           rateList.find(r => r.name.trim().toLowerCase().includes(clean) || clean.includes(r.name.trim().toLowerCase()));
+  }
+
+  async function scanReceipt(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const apiKey = localStorage.getItem('toliyo_gemini_key');
+    document.getElementById('loadingBox').classList.remove('hidden');
+
+    try {
+      const base64 = await new Promise((res, rej) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => res(reader.result.split(','));
+        reader.onerror = rej;
+      });
+
+      const prompt = 'Extract all items from this handwritten or printed receipt image. If rate is not written, set rate to null. Return ONLY a valid JSON array with objects: {"name": string, "qty": number, "unit": string, "rate": number or null}. No markdown.';
+
+      const resp = await fetch(`https://googleapis.com{apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || 'image/jpeg', data: base64 } }] }] })
+      });
+
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error.message);
+
+      let txt = data.candidates.content.parts.text.replace(/`json|`/g, '').trim();
+      const items = JSON.parse(txt);
+
+      if (Array.isArray(items) && items.length > 0) {
+        let billItems = JSON.parse(localStorage.getItem('toliyo_bill_items') || '[]');
+        items.forEach(it => {
+          const itemName = it.name || 'आइटम';
+          const qty = parseFloat(it.qty) || 1;
+          let unit = it.unit || 'पीस';
+          let rate = (it.rate !== null && !isNaN(parseFloat(it.rate))) ? parseFloat(it.rate) : 0;
+
+          if (rate === 0) {
+            const saved = findRateFromList(itemName);
+            if (saved) { rate = saved.price; if (!it.unit) unit = saved.unit; }
+          }
+          billItems.push({ name: itemName, qty, unit, rate });
+        });
+        localStorage.setItem('toliyo_bill_items', JSON.stringify(billItems));
+        alert(`${items.length} आइटम का सीधा बिल बन गया है!`);
+        window.location.href = 'index.html';
+      } else {
+        alert('पर्ची से कोई आइटम नहीं पढ़ा जा सका।');
+      }
+    } catch (err) {
+      alert('त्रुटि: ' + err.message);
+    } finally {
+      document.getElementById('loadingBox').classList.add('hidden');
+      event.target.value = '';
+    }
+  }
+</script>
+</body>
+</html>
