@@ -10,13 +10,13 @@
 <div class="app-container">
   <div class="page-header">
     <a href="index.html" class="back-btn">← बिल पर जाएं</a>
-    <h3 style="color:#38bdf8; font-size:17px;">📷 AI पर्ची स्कैनर</h3>
+    <a href="rates.html" class="back-btn" style="background:#0b5cf6;">📋 रेट लिस्ट</a>
   </div>
 
   <!-- 1. फाइल मैनेजर / गैलरी से पर्ची चुनने का बॉक्स -->
   <div class="scan-card">
-    <h4 style="color:#e2e8f0; margin-bottom:6px;">फाइल मैनेजर या गैलरी से पर्ची चुनें</h4>
-    <p style="color:#94a3b8; font-size:13px;">पर्ची पर लिखे आइटम और मात्रा के अनुसार रेट लिस्ट से अपने-आप रेट उठाकर सीधा बिल बन जाएगा।</p>
+    <h3 style="color:#38bdf8; margin-bottom:8px;">📷 AI पर्ची स्कैनर</h3>
+    <p style="color:#94a3b8; font-size:13px;">फाइल मैनेजर या गैलरी से पर्ची चुनें—रेट लिस्ट से अपने-आप रेट उठाकर सीधा बिल बन जाएगा।</p>
     <input type="file" id="receiptFile" accept="image/*" class="hidden" onchange="scanReceipt(event)" />
     <button type="button" class="file-pick-btn" onclick="openFileManager()">📂 फाइल मैनेजर / गैलरी खोलें</button>
     <div id="loadingBox" class="hidden">
@@ -69,7 +69,7 @@
       const base64 = await new Promise((res, rej) => {
         const reader = new FileReader();
         reader.readAsDataURL(file);
-        reader.onload = () => res(reader.result.split(','));
+        reader.onload = () => res(reader.result.split(',')[1]);
         reader.onerror = rej;
       });
 
@@ -78,13 +78,20 @@
       const resp = await fetch(`https://googleapis.com{apiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || 'image/jpeg', data: base64 } }] }] })
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: file.type || 'image/jpeg', data: base64 } }
+            ]
+          }]
+        })
       });
 
       const data = await resp.json();
       if (data.error) throw new Error(data.error.message);
 
-      let txt = data.candidates.content.parts.text.replace(/`json|`/g, '').trim();
+      let txt = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
       const items = JSON.parse(txt);
 
       if (Array.isArray(items) && items.length > 0) {
