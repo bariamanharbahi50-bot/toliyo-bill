@@ -10,18 +10,25 @@
 </head>
 <body>
 <div class="container">
-  <!-- ऊपर का हिस्सा: नाम, तारीख-समय और भाषा बदलने का विकल्प -->
+  <!-- ऊपर का हिस्सा: नाम, तारीख-समय, प्रिंटर साइज़ और भाषा -->
   <div class="header">
     <div>
       <h2>🧾 TOLIYO BILL</h2>
       <div class="date-time" id="liveDateTime"></div>
     </div>
-    <select id="langSelect" onchange="setLang(this.value)" style="width:auto; padding:6px; font-size:13px; border-color:#38bdf8;">
-      <option value="hi">हिंदी</option>
-      <option value="en">English</option>
-      <option value="gu">ગુજરાતી</option>
-      <option value="mr">मराठी</option>
-    </select>
+    <div style="display:flex; gap:6px;">
+      <!-- 2-इंच या 3-इंच प्रिंटर चुनने का विकल्प -->
+      <select id="paperSelect" onchange="setPaperSize(this.value)" style="width:auto; padding:6px; font-size:12px; border-color:#475569;">
+        <option value="384">2" प्रिंटर</option>
+        <option value="576">3" प्रिंटर</option>
+      </select>
+      <select id="langSelect" onchange="setLang(this.value)" style="width:auto; padding:6px; font-size:12px; border-color:#38bdf8;">
+        <option value="hi">हिंदी</option>
+        <option value="en">English</option>
+        <option value="gu">ગુજરાતી</option>
+        <option value="mr">मराठी</option>
+      </select>
+    </div>
   </div>
 
   <!-- दुकान व ग्राहक का नाम -->
@@ -85,9 +92,13 @@
   const masterItems = JSON.parse(localStorage.getItem('toliyo_rates')) || [];
   let billItems = [];
 
-  // चुनी हुई भाषा लागू करना
+  function setPaperSize(size) {
+    localStorage.setItem('toliyo_paper', size);
+  }
+
   function applyLanguage() {
     document.getElementById('langSelect').value = currentLang;
+    document.getElementById('paperSelect').value = localStorage.getItem('toliyo_paper') || '384';
     document.getElementById('shopName').placeholder = t.shopPlaceholder;
     document.getElementById('custName').placeholder = t.custPlaceholder;
     document.getElementById('itemInput').placeholder = t.searchPlaceholder;
@@ -248,4 +259,3 @@
   applyLanguage();
 </script>
 </body>
-</html>
