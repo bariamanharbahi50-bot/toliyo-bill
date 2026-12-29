@@ -1,188 +1,203 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TOLIYO BILL - मुख्य बिल</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TOLIYO BILL</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app-container">
-  <header>
-    <h1>TOLIYO BILL</h1>
-    <a href="scan.html" class="key-btn">🔑 AI Key / स्कैन</a>
-  </header>
+<div class="container">
+  <!-- ऊपर का हिस्सा: दुकान का नाम व लाइव तारीख-समय -->
+  <div class="header">
+    <h2>🧾 TOLIYO BILL</h2>
+    <div class="date-time" id="liveDateTime"></div>
+  </div>
 
-  <div class="print-only-header">
-    <div class="print-shop-title" id="printShopName">SHIV CUTLERY STORE</div>
-    <div class="print-meta">
-      <div><strong>ग्राहक:</strong> <span id="printCustomerName">---</span></div>
-      <div><strong>दिनांक:</strong> <span id="printDate"></span></div>
+  <!-- दुकान व ग्राहक का नाम -->
+  <div class="card">
+    <input type="text" id="shopName" value="Shiv cutlery Store" style="font-weight:bold; color:#38bdf8; margin-bottom:8px;">
+    <input type="text" id="custName" placeholder="ग्राहक का नाम लिखें (वैकल्पिक)">
+  </div>
+
+  <!-- आइटम जोड़ने का सेक्शन (पर्ची स्कैन हटा दिया गया है) -->
+  <div class="card no-print">
+    <div class="search-box">
+      <input type="text" id="itemInput" placeholder="आइटम का पहला अक्षर लिखें..." oninput="showSuggestions()" autocomplete="off">
+      <!-- यहाँ सिर्फ आइटम के नाम खुलेंगे, रेट नहीं दिखेगा -->
+      <div class="suggestions" id="suggestionList"></div>
+    </div>
+
+    <div class="row">
+      <input type="number" id="qtyInput" placeholder="मात्रा" value="1">
+      <select id="unitInput" style="width: 110px;">
+        <option value="नग">नग</option>
+        <option value="ग्राम">ग्राम</option>
+        <option value="किलो">किलो</option>
+        <option value="लीटर">लीटर</option>
+      </select>
+      <input type="number" id="rateInput" placeholder="दर (₹)">
+      <button class="btn btn-blue" onclick="addBillItem()">+</button>
     </div>
   </div>
 
-  <div class="top-inputs">
-    <input type="text" id="shopName" value="Shiv cutlery Store" placeholder="दुकान का नाम" />
-    <div class="customer-scan-row">
-      <input type="text" id="customerName" placeholder="ग्राहक का नाम" />
-      <a href="scan.html" class="scan-btn">📷 पर्ची स्कैन</a>
-    </div>
-  </div>
-
-  <div class="entry-box">
-    <div class="entry-row">
-      <input type="text" id="itemName" list="savedItemsDatalist" placeholder="आइटम का नाम" oninput="autoFillRate()" />
-      <datalist id="savedItemsDatalist"></datalist>
-      <div class="qty-group">
-        <input type="number" id="itemQty" value="1" min="0.1" step="any" />
-        <select id="itemUnit">
-          <option value="पीस">पीस</option>
-          <option value="दर्जन">दर्जन</option>
-          <option value="किलो">किलो</option>
-          <option value="ग्राम">ग्राम</option>
-          <option value="पैकेट">पैकेट</option>
-          <option value="सेट">सेट</option>
-        </select>
-      </div>
-      <input type="number" id="itemRate" placeholder="रेट ₹" min="0" step="any" />
-    </div>
-    <button type="button" class="add-btn" onclick="addItem()">+ आइटम जोड़ें</button>
-  </div>
-
-  <div class="bill-box">
+  <!-- बिल की लिस्ट (पैक हुआ / बाकी रहा के साथ) -->
+  <div class="card">
     <table>
       <thead>
         <tr>
-          <th class="col-item">आइटम</th>
-          <th class="col-qty">मात्रा</th>
-          <th class="col-rate">रेट</th>
-          <th class="col-amt">रकम (₹)</th>
-          <th class="col-del">हटाएं</th>
+          <th class="no-print">पैक</th>
+          <th>#</th>
+          <th>आइटम</th>
+          <th>मात्रा</th>
+          <th>दर</th>
+          <th>रकम</th>
+          <th class="no-print"></th>
         </tr>
       </thead>
       <tbody id="billBody"></tbody>
     </table>
-  </div>
 
-  <div class="total-bar">कुल टोटल: <span id="grandTotal">0</span> रुपये</div>
-  <div class="print-footer">खरीदी के लिए धन्यवाद! फिर पधारें।</div>
+    <!-- कुल आइटम, पैक/बाकी और कुल टोटल -->
+    <div class="summary-bar">
+      <div class="status-text" id="packStatus">कुल आइटम: 0</div>
+      <div class="total-amt">कुल: ₹<span id="grandTotal">0</span></div>
+    </div>
+  </div>
 </div>
 
-<div class="bottom-bar">
-  <div class="bottom-inner">
-    <button type="button" class="nav-btn btn-wa" onclick="shareWhatsApp()"><span>💬</span><span>व्हाट्सएप</span></button>
-    <button type="button" class="nav-btn btn-mic" id="micBtn" onclick="toggleVoice()"><span>🎤</span><span id="micLabel">माइक</span></button>
-    <button type="button" class="nav-btn btn-pdf" onclick="printBill()"><span>📄</span><span>PDF</span></button>
-    <a href="rates.html" class="nav-btn btn-list"><span>📋</span><span>रेट लिस्ट</span></a>
-    <button type="button" class="nav-btn btn-lang" onclick="toggleLang()"><span>🌐</span><span id="langLabel">हिन्दी</span></button>
-  </div>
+<!-- नीचे के बटन -->
+<div class="bottom-nav no-print">
+  <button style="background:#16a34a;" onclick="sendWhatsApp()">📲 WhatsApp</button>
+  <button style="background:#475569;" onclick="window.print()">🖨️ PDF / प्रिंट</button>
+  <a href="rates.html" style="background:#ca8a04;">📋 रेट लिस्ट</a>
+  <button style="background:#dc2626;" onclick="clearBill()">🗑️ नया बिल</button>
 </div>
 
 <script>
-  let billItems = JSON.parse(localStorage.getItem('toliyo_bill_items') || '[]');
-  let rateList = JSON.parse(localStorage.getItem('toliyo_rate_list') || '[]');
-  let voiceLang = 'hi-IN', recognition = null, isListening = false;
+  const masterItems = JSON.parse(localStorage.getItem('toliyo_rates')) || [];
+  let billItems = [];
 
-  const savedShop = localStorage.getItem('toliyo_shop_name');
-  if (savedShop) document.getElementById('shopName').value = savedShop;
-  document.getElementById('shopName').addEventListener('input', e => localStorage.setItem('toliyo_shop_name', e.target.value));
+  // 1. तारीख और समय अपडेट करना
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('liveDateTime').innerText =
+      now.toLocaleDateString('hi-IN') + ' | ' + now.toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
 
-  rateList.forEach(r => document.getElementById('savedItemsDatalist').innerHTML += `<option value="${r.name}">`);
+  // 2. एक अक्षर लिखने पर सिर्फ आइटम का नाम दिखाना
+  function showSuggestions() {
+    const query = document.getElementById('itemInput').value.trim().toLowerCase();
+    const box = document.getElementById('suggestionList');
+    box.innerHTML = '';
 
+    if (!query) { box.style.display = 'none'; return; }
+
+    const matches = masterItems.filter(item => item.name.toLowerCase().includes(query));
+    if (matches.length === 0) { box.style.display = 'none'; return; }
+
+    matches.forEach(item => {
+      const div = document.createElement('div');
+      div.innerText = item.name; // सिर्फ आइटम का नाम दिखेगा
+      div.onclick = () => {
+        document.getElementById('itemInput').value = item.name;
+        document.getElementById('rateInput').value = item.rate; // रेट अपने आप भर जाएगा
+        document.getElementById('unitInput').value = item.unit;
+        box.style.display = 'none';
+        document.getElementById('qtyInput').focus();
+      };
+      box.appendChild(div);
+    });
+    box.style.display = 'block';
+  }
+
+  // 3. बिल में आइटम जोड़ना
+  function addBillItem() {
+    const name = document.getElementById('itemInput').value.trim();
+    const qty = parseFloat(document.getElementById('qtyInput').value);
+    const unit = document.getElementById('unitInput').value;
+    const rate = parseFloat(document.getElementById('rateInput').value);
+
+    if (!name || isNaN(qty) || isNaN(rate)) return alert('कृपया आइटम, मात्रा और दर सही भरें!');
+
+    // यदि ग्राम है तो 1000 से भाग देकर सही हिसाब लगाना (यदि रेट प्रति किलो हो)
+    let amount = qty * rate;
+    if (unit === 'ग्राम') amount = (qty / 1000) * rate;
+
+    billItems.push({ name, qty, unit, rate, amount: Math.round(amount * 100) / 100, packed: false });
+
+    document.getElementById('itemInput').value = '';
+    document.getElementById('qtyInput').value = '1';
+    document.getElementById('rateInput').value = '';
+    document.getElementById('suggestionList').style.display = 'none';
+    renderBill();
+  }
+
+  // 4. पैक हुआ / बाकी रहा टिक मार्क बदलना
+  function togglePack(index) {
+    billItems[index].packed = !billItems[index].packed;
+    renderBill();
+  }
+
+  function removeBillItem(index) {
+    billItems.splice(index, 1);
+    renderBill();
+  }
+
+  // 5. बिल टेबल और बाकी/पैक स्टेटस दिखाना
   function renderBill() {
     const tbody = document.getElementById('billBody');
     tbody.innerHTML = '';
-    let total = 0;
-    if (billItems.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" class="empty-msg">कोई आइटम नहीं। ऊपर से जोड़ें या पर्ची स्कैन करें।</td></tr>';
-    } else {
-      billItems.forEach((item, index) => {
-        const amt = Math.round(item.qty * item.rate * 100) / 100;
-        total += amt;
-        tbody.innerHTML += `<tr>
-          <td class="col-item">${item.name}</td>
-          <td class="col-qty">${item.qty} ${item.unit}</td>
-          <td class="col-rate">${item.rate}</td>
-          <td class="col-amt"><strong>${amt}</strong></td>
-          <td class="col-del"><button type="button" class="del-btn" onclick="deleteBillItem(${index})">✕</button></td>
+    let total = 0, packedCount = 0;
+
+    billItems.forEach((item, idx) => {
+      total += item.amount;
+      if (item.packed) packedCount++;
+
+      tbody.innerHTML += `
+        <tr class="${item.packed ? 'packed-row' : ''}">
+          <td class="no-print"><input type="checkbox" class="chk-pack" ${item.packed ? 'checked' : ''} onchange="togglePack(${idx})"></td>
+          <td>${idx + 1}</td>
+          <td>${item.name}</td>
+          <td>${item.qty} ${item.unit}</td>
+          <td>₹${item.rate}</td>
+          <td>₹${item.amount}</td>
+          <td class="no-print"><button class="btn btn-red" onclick="removeBillItem(${idx})">X</button></td>
         </tr>`;
-      });
-    }
-    document.getElementById('grandTotal').innerText = Math.round(total * 100) / 100;
-    localStorage.setItem('toliyo_bill_items', JSON.stringify(billItems));
+    });
+
+    const pendingCount = billItems.length - packedCount;
+    document.getElementById('grandTotal').innerText = total;
+    document.getElementById('packStatus').innerHTML =
+      `कुल: <b>${billItems.length}</b> | ✅ पैक: <b>${packedCount}</b> | ⏳ बाकी: <b style="color:#f87171;">${pendingCount}</b>`;
   }
 
-  function addItem() {
-    const name = document.getElementById('itemName').value.trim();
-    const qty = parseFloat(document.getElementById('itemQty').value) || 1;
-    const unit = document.getElementById('itemUnit').value;
-    const rate = parseFloat(document.getElementById('itemRate').value);
-    if (!name || isNaN(rate)) { alert('आइटम का नाम और सही रेट लिखें'); return; }
-    billItems.push({ name, qty, unit, rate });
-    renderBill();
-    document.getElementById('itemName').value = '';
-    document.getElementById('itemQty').value = '1';
-    document.getElementById('itemRate').value = '';
-  }
+  // 6. WhatsApp पर पूरा हिसाब (हर आइटम + पैक/बाकी स्टेटस) भेजना
+  function sendWhatsApp() {
+    if (billItems.length === 0) return alert('बिल में कोई आइटम नहीं है!');
+    const shop = document.getElementById('shopName').value;
+    const cust = document.getElementById('custName').value || 'ग्राहक';
+    const dt = document.getElementById('liveDateTime').innerText;
 
-  function deleteBillItem(i) { billItems.splice(i, 1); renderBill(); }
+    let msg = `*${shop}*\nदिनांक: ${dt}\nग्राहक: ${cust}\n------------------\n`;
+    billItems.forEach((item, i) => {
+      const status = item.packed ? '✅' : '⏳';
+      msg += `${i + 1}. ${status} ${item.name} (${item.qty} ${item.unit} x ₹${item.rate}) = *₹${item.amount}*\n`;
+    });
+    msg += `------------------\n*कुल आइटम: ${billItems.length}*\n*कुल टोटल: ₹${document.getElementById('grandTotal').innerText}*`;
 
-  function autoFillRate() {
-    const val = document.getElementById('itemName').value.trim().toLowerCase();
-    const found = rateList.find(r => r.name.toLowerCase() === val);
-    if (found) { document.getElementById('itemUnit').value = found.unit; document.getElementById('itemRate').value = found.price; }
-  }
-
-  function toggleLang() {
-    if (voiceLang === 'hi-IN') { voiceLang = 'gu-IN'; document.getElementById('langLabel').innerText = 'ગુજરાતી'; }
-    else if (voiceLang === 'gu-IN') { voiceLang = 'en-IN'; document.getElementById('langLabel').innerText = 'English'; }
-    else { voiceLang = 'hi-IN'; document.getElementById('langLabel').innerText = 'हिन्दी'; }
-  }
-
-  function toggleVoice() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { alert('माइक सपोर्ट उपलब्ध नहीं है'); return; }
-    if (isListening && recognition) { recognition.stop(); return; }
-    recognition = new SR();
-    recognition.lang = voiceLang;
-    recognition.onstart = () => { isListening = true; document.getElementById('micBtn').classList.add('listening'); document.getElementById('micLabel').innerText = 'सुन रहा है...'; };
-    recognition.onend = () => { isListening = false; document.getElementById('micBtn').classList.remove('listening'); document.getElementById('micLabel').innerText = 'माइक'; };
-    recognition.onresult = (e) => {
-      const text = e.results[0][0].transcript.trim();
-      const nums = text.match(/\d+(\.\d+)?/g);
-      let qty = nums ? parseFloat(nums[0]) : 1;
-      let rate = (nums && nums.length >= 2) ? parseFloat(nums[nums.length - 1]) : null;
-      let unit = /दर्जन|dozen/i.test(text) ? 'दर्जन' : /किलो|kg/i.test(text) ? 'किलो' : /ग्राम|gram/i.test(text) ? 'ग्राम' : /पैकेट|packet/i.test(text) ? 'पैकेट' : 'पीस';
-      let cleanName = text.replace(/\d+(\.\d+)?/g, '').replace(/दर्जन|dozen|किलो|kg|ग्राम|gram|पैकेट|packet|पीस|रुपये|रुपए|rs|का|की/gi, '').trim() || text;
-      if (rate === null) {
-        const saved = rateList.find(r => r.name.toLowerCase().includes(cleanName.toLowerCase()));
-        if (saved) { rate = saved.price; unit = saved.unit; }
-      }
-      if (rate !== null) { billItems.push({ name: cleanName, qty, unit, rate }); renderBill(); }
-      else { document.getElementById('itemName').value = cleanName; document.getElementById('itemQty').value = qty; document.getElementById('itemUnit').value = unit; }
-    };
-    recognition.start();
-  }
-
-  function shareWhatsApp() {
-    if (billItems.length === 0) { alert('बिल खाली है!'); return; }
-    const shop = document.getElementById('shopName').value.trim() || 'TOLIYO BILL';
-    const cust = document.getElementById('customerName').value.trim();
-    let msg = `*${shop}*\n📅 दिनांक: ${new Date().toLocaleDateString('hi-IN')}\n`;
-    if (cust) msg += `👤 ग्राहक: ${cust}\n`;
-    msg += `------------------------\n`;
-    billItems.forEach((it, i) => { msg += `${i + 1}. ${it.name} (${it.qty} ${it.unit} × ₹${it.rate}) = *₹${Math.round(it.qty * it.rate * 100) / 100}*\n`; });
-    msg += `------------------------\n*कुल टोटल: ₹${document.getElementById('grandTotal').innerText}*\nधन्यवाद!`;
     window.open(`https://wa.me{encodeURIComponent(msg)}`, '_blank');
   }
 
-  function printBill() {
-    document.getElementById('printShopName').innerText = document.getElementById('shopName').value.trim() || 'TOLIYO BILL';
-    document.getElementById('printCustomerName').innerText = document.getElementById('customerName').value.trim() || 'नकद ग्राहक';
-    document.getElementById('printDate').innerText = new Date().toLocaleDateString('hi-IN');
-    window.print();
+  function clearBill() {
+    if (confirm('क्या आप नया बिल शुरू करना चाहते हैं?')) {
+      billItems = [];
+      document.getElementById('custName').value = '';
+      renderBill();
+    }
   }
-  renderBill();
 </script>
 </body>
 </html>
