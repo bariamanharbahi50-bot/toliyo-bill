@@ -3,27 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>रेट लिस्ट - TOLIYO BILL</title>
+  <title>Rate List - TOLIYO BILL</title>
   <link rel="stylesheet" href="style.css">
+  <script src="lang.js"></script>
 </head>
 <body>
 <div class="container">
   <div class="header">
-    <h2>📋 आइटम रेट लिस्ट</h2>
-    <a href="index.html" class="btn btn-blue" style="text-decoration:none; font-size:13px;">← बिल पर जाएं</a>
+    <h2 id="pageTitle"></h2>
+    <a href="index.html" class="btn btn-blue" style="text-decoration:none; font-size:13px;" id="backBtn"></a>
   </div>
 
   <div class="card">
-    <input type="text" id="itemName" placeholder="आइटम का नाम लिखें (जैसे: चीनी, साबुन)">
+    <input type="text" id="itemName">
     <div class="row">
-      <input type="number" id="itemRate" placeholder="तय रेट (₹)">
-      <select id="itemUnit" style="width: 110px;">
-        <option value="नग">नग</option>
-        <option value="किलो">किलो</option>
-        <option value="ग्राम">ग्राम</option>
-        <option value="लीटर">लीटर</option>
-      </select>
-      <button class="btn btn-green" onclick="saveItem()">सेव करें</button>
+      <input type="number" id="itemRate">
+      <select id="itemUnit" style="width: 110px;"></select>
+      <button class="btn btn-green" onclick="saveItem()" id="saveBtn"></button>
     </div>
   </div>
 
@@ -31,10 +27,10 @@
     <table>
       <thead>
         <tr>
-          <th>आइटम नाम</th>
-          <th>रेट (₹)</th>
-          <th>यूनिट</th>
-          <th>हटाएं</th>
+          <th id="thName"></th>
+          <th id="thRate"></th>
+          <th id="thUnit"></th>
+          <th id="thDel"></th>
         </tr>
       </thead>
       <tbody id="rateTableBody"></tbody>
@@ -43,7 +39,19 @@
 </div>
 
 <script>
+  const t = translations[getLang()];
   let masterItems = JSON.parse(localStorage.getItem('toliyo_rates')) || [];
+
+  document.getElementById('pageTitle').innerText = t.rateTitle;
+  document.getElementById('backBtn').innerText = t.backToBill;
+  document.getElementById('itemName').placeholder = t.itemName;
+  document.getElementById('itemRate').placeholder = t.fixedRate;
+  document.getElementById('saveBtn').innerText = t.saveBtn;
+  document.getElementById('thName').innerText = t.item;
+  document.getElementById('thRate').innerText = t.rate;
+  document.getElementById('thUnit').innerText = t.qty;
+  document.getElementById('thDel').innerText = t.remove;
+  document.getElementById('itemUnit').innerHTML = t.units.map(u => `<option value="${u}">${u}</option>`).join('');
 
   function renderRates() {
     const tbody = document.getElementById('rateTableBody');
@@ -65,7 +73,6 @@
     const unit = document.getElementById('itemUnit').value;
     if (!name || isNaN(rate)) return alert('कृपया नाम और सही रेट लिखें!');
 
-    // अगर पहले से नाम है तो रेट अपडेट करें, वरना नया जोड़ें
     const existingIndex = masterItems.findIndex(i => i.name.toLowerCase() === name.toLowerCase());
     if (existingIndex > -1) masterItems[existingIndex] = { name, rate, unit };
     else masterItems.push({ name, rate, unit });
