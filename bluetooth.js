@@ -4,6 +4,10 @@ let btCharacteristic = null;
 async function printBluetoothReceipt(shop, cust, dt, items, total, t) {
   if (items.length === 0) return alert("बिल खाली है / Bill is empty!");
 
+  // चुना हुआ प्रिंटर साइज़ (384px = 2-इंच, 576px = 3-इंच)
+  const paperWidth = parseInt(localStorage.getItem('toliyo_paper')) || 384;
+  const isLarge = paperWidth === 576;
+
   try {
     // 1. ब्लूटूथ प्रिंटर से कनेक्ट करें
     if (!btDevice || !btDevice.gatt.connected) {
@@ -25,58 +29,58 @@ async function printBluetoothReceipt(shop, cust, dt, items, total, t) {
       }
     }
 
-    // 2. बिल को कैनवास (Image) पर बनाएं ताकि हिंदी/गुजराती/मराठी साफ छपे (384px = 2-इंच प्रिंटर)
-    const width = 384;
-    const lineHeight = 32;
-    const height = 180 + (items.length * 45);
+    // 2. कागज़ की चौड़ाई के हिसाब से बिल की इमेज (Canvas) बनाएं
+    const itemGap = isLarge ? 54 : 45;
+    const height = (isLarge ? 210 : 180) + (items.length * itemGap);
     const canvas = document.createElement('canvas');
-    canvas.width = width;
+    canvas.width = paperWidth;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
 
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, paperWidth, height);
     ctx.fillStyle = '#000000';
     ctx.textAlign = 'center';
 
     // दुकान का नाम और तारीख
-    ctx.font = 'bold 24px sans-serif';
-    ctx.fillText(shop, width / 2, 35);
-    ctx.font = '16px sans-serif';
-    ctx.fillText(dt, width / 2, 62);
-    if (cust) ctx.fillText(`${cust}`, width / 2, 85);
+    ctx.font = isLarge ? 'bold 30px sans-serif' : 'bold 24px sans-serif';
+    ctx.fillText(shop, paperWidth / 2, isLarge ? 40 : 35);
+    ctx.font = isLarge ? '20px sans-serif' : '16px sans-serif';
+    ctx.fillText(dt, paperWidth / 2, isLarge ? 72 : 62);
+    if (cust) ctx.fillText(`${cust}`, paperWidth / 2, isLarge ? 100 : 85);
 
     ctx.textAlign = 'left';
-    ctx.fillText('------------------------------------------', 5, 108);
+    const divider = isLarge ? '---------------------------------------------------------------' : '------------------------------------------';
+    ctx.fillText(divider, 5, isLarge ? 125 : 108);
 
     // आइटम की लिस्ट
-    let y = 135;
+    let y = isLarge ? 155 : 135;
     items.forEach((item, idx) => {
-      ctx.font = 'bold 18px sans-serif';
+      ctx.font = isLarge ? 'bold 22px sans-serif' : 'bold 18px sans-serif';
       ctx.fillText(`${idx + 1}. ${item.name}`, 5, y);
-      ctx.font = '16px sans-serif';
-      ctx.fillText(`   ${item.qty} ${item.unit} x ₹${item.rate}`, 5, y + 20);
+      ctx.font = isLarge ? '20px sans-serif' : '16px sans-serif';
+      ctx.fillText(`   ${item.qty} ${item.unit} x ₹${item.rate}`, 5, y + (isLarge ? 25 : 20));
       ctx.textAlign = 'right';
-      ctx.fillText(`₹${item.amount}`, width - 5, y + 20);
+      ctx.fillText(`₹${item.amount}`, paperWidth - 5, y + (isLarge ? 25 : 20));
       ctx.textAlign = 'left';
-      y += 45;
+      y += itemGap;
     });
 
-    ctx.fillText('------------------------------------------', 5, y);
-    y += 30;
-    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(divider, 5, y);
+    y += isLarge ? 36 : 30;
+    ctx.font = isLarge ? 'bold 28px sans-serif' : 'bold 22px sans-serif';
     ctx.fillText(`${t.grandTotal}:`, 5, y);
     ctx.textAlign = 'right';
-    ctx.fillText(`₹${total}`, width - 5, y);
+    ctx.fillText(`₹${total}`, paperWidth - 5, y);
 
-    // 3. इमेज को थर्मल प्रिंटर कमांड (ESC/POS Raster) में बदलकर भेजें
-    const imgData = ctx.getImageData(0, 0, width, height).data;
-    const bytesPerRow = width / 8;
+    // 3. इमेज को थर्मल प्रिंटर कमांड (ESC/POS Raster) में बदलें
+    const imgData = ctx.getImageData(0, 0, paperWidth, height).data;
+    const bytesPerRow = paperWidth / 8;
     const rasterData = new Uint8Array(bytesPerRow * height);
 
     for (let row = 0; row < height; row++) {
-      for (let col = 0; col < width; col++) {
-        const idx = (row * width + col) * 4;
+      for (let col = 0; col < paperWidth; col++) {
+        const idx = (row * paperWidth + col) * 4;
         const avg = (imgData[idx] + imgData[idx + 1] + imgData[idx + 2]) / 3;
         if (avg < 128) {
           rasterData[row * bytesPerRow + (col >> 3)] |= (0x80 >> (col & 7));
@@ -84,7 +88,6 @@ async function printBluetoothReceipt(shop, cust, dt, items, total, t) {
       }
     }
 
-    // प्रिंटर इनिशियलाइज़ और प्रिंट कमांड
     const header = new Uint8Array([0x1B, 0x40, 0x1D, 0x76, 0x30, 0x00, bytesPerRow & 0xFF, (bytesPerRow >> 8) & 0xFF, height & 0xFF, (height >> 8) & 0xFF]);
     const footer = new Uint8Array([0x0A, 0x0A, 0x0A]);
     const fullPayload = new Uint8Array(header.length + rasterData.length + footer.length);
@@ -92,13 +95,14 @@ async function printBluetoothReceipt(shop, cust, dt, items, total, t) {
     fullPayload.set(rasterData, header.length);
     fullPayload.set(footer, header.length + rasterData.length);
 
-    // छोटे टुकड़ों (Chunks) में ब्लूटूथ पर डेटा भेजें
     const chunkSize = 100;
     for (let i = 0; i < fullPayload.length; i += chunkSize) {
       await btCharacteristic.writeValue(fullPayload.slice(i, i + chunkSize));
     }
 
   } catch (err) {
+    // यदि यूज़र ने खुद बॉक्स बंद किया है (NotFoundError), तो कोई एरर न दिखाएं
+    if (err.name === 'NotFoundError' || err.message.includes('cancelled')) return;
     alert("प्रिंटर कनेक्ट नहीं हुआ / Printer Error: " + err.message);
   }
 }
