@@ -20,11 +20,14 @@
     <input type="text" id="custName" placeholder="ग्राहक का नाम लिखें (वैकल्पिक)">
   </div>
 
-  <!-- आइटम जोड़ने का सेक्शन (पर्ची स्कैन हटा दिया गया है) -->
+  <!-- आइटम जोड़ने का सेक्शन -->
   <div class="card no-print">
-    <div class="search-box">
+    <div class="search-box" style="display:flex; gap:6px;">
       <input type="text" id="itemInput" placeholder="आइटम का पहला अक्षर लिखें..." oninput="showSuggestions()" autocomplete="off">
-      <!-- यहाँ सिर्फ आइटम के नाम खुलेंगे, रेट नहीं दिखेगा -->
+      <!-- लिस्ट और अक्षर हटाने का बटन -->
+      <button type="button" class="btn btn-red" id="closeListBtn" onclick="closeSuggestions()" style="display:none; padding:0 12px; font-size:16px;">✕</button>
+      
+      <!-- यह लिस्ट तब तक खुली रहेगी जब तक ✕ न दबाएं -->
       <div class="suggestions" id="suggestionList"></div>
     </div>
 
@@ -87,33 +90,59 @@
   setInterval(updateClock, 1000);
   updateClock();
 
-  // 2. एक अक्षर लिखने पर सिर्फ आइटम का नाम दिखाना
+  // 2. एक अक्षर लिखने पर लिस्ट खोलना (और खुली रखना)
   function showSuggestions() {
     const query = document.getElementById('itemInput').value.trim().toLowerCase();
     const box = document.getElementById('suggestionList');
+    const closeBtn = document.getElementById('closeListBtn');
     box.innerHTML = '';
 
-    if (!query) { box.style.display = 'none'; return; }
+    if (!query) {
+      box.style.display = 'none';
+      closeBtn.style.display = 'none';
+      return;
+    }
 
+    closeBtn.style.display = 'block';
     const matches = masterItems.filter(item => item.name.toLowerCase().includes(query));
-    if (matches.length === 0) { box.style.display = 'none'; return; }
+    if (matches.length === 0) {
+      box.style.display = 'none';
+      return;
+    }
 
     matches.forEach(item => {
       const div = document.createElement('div');
-      div.innerText = item.name; // सिर्फ आइटम का नाम दिखेगा
+      div.innerText = item.name;
       div.onclick = () => {
-        document.getElementById('itemInput').value = item.name;
-        document.getElementById('rateInput').value = item.rate; // रेट अपने आप भर जाएगा
-        document.getElementById('unitInput').value = item.unit;
-        box.style.display = 'none';
-        document.getElementById('qtyInput').focus();
+        // नाम, मात्रा (1) और रेट से सीधे बिल में जोड़ें, लेकिन लिस्ट खुली रखें!
+        const qty = parseFloat(document.getElementById('qtyInput').value) || 1;
+        let amount = qty * item.rate;
+        if (item.unit === 'ग्राम') amount = (qty / 1000) * item.rate;
+
+        billItems.push({
+          name: item.name,
+          qty: qty,
+          unit: item.unit,
+          rate: item.rate,
+          amount: Math.round(amount * 100) / 100,
+          packed: false
+        });
+        renderBill();
       };
       box.appendChild(div);
     });
     box.style.display = 'block';
   }
 
-  // 3. बिल में आइटम जोड़ना
+  // 3. '✕' दबाने पर लिस्ट और लिखा हुआ अक्षर हटाना
+  function closeSuggestions() {
+    document.getElementById('itemInput').value = '';
+    document.getElementById('suggestionList').style.display = 'none';
+    document.getElementById('closeListBtn').style.display = 'none';
+    document.getElementById('itemInput').focus();
+  }
+
+  // 4. हाथ से नया आइटम जोड़ना (+ बटन से)
   function addBillItem() {
     const name = document.getElementById('itemInput').value.trim();
     const qty = parseFloat(document.getElementById('qtyInput').value);
@@ -122,20 +151,17 @@
 
     if (!name || isNaN(qty) || isNaN(rate)) return alert('कृपया आइटम, मात्रा और दर सही भरें!');
 
-    // यदि ग्राम है तो 1000 से भाग देकर सही हिसाब लगाना (यदि रेट प्रति किलो हो)
     let amount = qty * rate;
     if (unit === 'ग्राम') amount = (qty / 1000) * rate;
 
     billItems.push({ name, qty, unit, rate, amount: Math.round(amount * 100) / 100, packed: false });
 
-    document.getElementById('itemInput').value = '';
+    closeSuggestions();
     document.getElementById('qtyInput').value = '1';
     document.getElementById('rateInput').value = '';
-    document.getElementById('suggestionList').style.display = 'none';
     renderBill();
   }
 
-  // 4. पैक हुआ / बाकी रहा टिक मार्क बदलना
   function togglePack(index) {
     billItems[index].packed = !billItems[index].packed;
     renderBill();
@@ -146,7 +172,6 @@
     renderBill();
   }
 
-  // 5. बिल टेबल और बाकी/पैक स्टेटस दिखाना
   function renderBill() {
     const tbody = document.getElementById('billBody');
     tbody.innerHTML = '';
@@ -174,7 +199,6 @@
       `कुल: <b>${billItems.length}</b> | ✅ पैक: <b>${packedCount}</b> | ⏳ बाकी: <b style="color:#f87171;">${pendingCount}</b>`;
   }
 
-  // 6. WhatsApp पर पूरा हिसाब (हर आइटम + पैक/बाकी स्टेटस) भेजना
   function sendWhatsApp() {
     if (billItems.length === 0) return alert('बिल में कोई आइटम नहीं है!');
     const shop = document.getElementById('shopName').value;
